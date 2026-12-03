@@ -20,7 +20,7 @@ function scheduleInit() {
   byId('schedule-date').onchange = event => {
     if (event.target.value) {selected=event.target.value;render();}
   };
-  byId('home-tab').onclick=()=>{frontPage=true;newsType='';render();};
+  if (standingsOpen) return;
   for (const panel of document.querySelectorAll('[data-daily]')) loadDaily(panel);
   loadFeature();
 }

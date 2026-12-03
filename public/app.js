@@ -7,7 +7,8 @@ let selected = /^\d{4}-\d{2}-\d{2}$/.test(linkedDay) && Number.isFinite(+parsedD
 let newsType = '';
 const requestedSchedule = new URLSearchParams(location.search).get('schedule');
 const initialSport = Object.keys(sports).find(name=>name.toLowerCase()===requestedSchedule);
-let frontPage = !initialSport && requestedSchedule!=='all';
+let standingsOpen = new URLSearchParams(location.search).has('leagues');
+let frontPage = !standingsOpen && !initialSport && requestedSchedule!=='all';
 if (initialSport) scheduleScope=initialSport;
 
 let revision = 0;
@@ -36,12 +37,17 @@ function drawDates() {
 function render() {
   revision++;
   byId('front').hidden = !frontPage;
-  const scheduleOpen = !frontPage && !newsType;
+  const scheduleOpen = !standingsOpen && !frontPage && !newsType;
+  byId('standings').hidden=!standingsOpen;
+  for (const [id,on] of [['home-tab',frontPage],['games-tab',scheduleOpen],['leagues-tab',standingsOpen]]) {
+    if (on) byId(id).setAttribute('aria-current','page');
+    else byId(id).removeAttribute('aria-current');
+  }
   byId('schedule').hidden = !scheduleOpen;
   document.body.classList.toggle('scores-view',scheduleOpen);
   document.querySelector('.days').hidden = !newsType;
   byId('dateline').hidden = !newsType;
-  if (frontPage) {
+  if (frontPage || standingsOpen) {
     byId('board').hidden = true;
     byId('press').hidden = true;
     return;
@@ -76,21 +82,17 @@ updateTeams();
 byId('sport').onchange = () => { updateTeams(); showNews(); };
 byId('team').onchange = showNews;
 function openSchedule(scope) {
+  standingsOpen=false;
   scheduleScope=scope;
   frontPage=false; newsType=''; byId('menu').open=false; render();
 }
-byId('scores').onclick=()=>openSchedule('All leagues');
-document.querySelectorAll('[data-news]').forEach(b => b.onclick = () => { frontPage=false; newsType=b.dataset.news; byId('menu').open=false; render(); });
+
+document.querySelectorAll('[data-news]').forEach(b => b.onclick = () => { standingsOpen=false; frontPage=false; newsType=b.dataset.news; byId('menu').open=false; render(); });
 
 document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { selected=moveDay(selected,Number(b.dataset.step)); render(); });
 byId('date').onchange = event => { if (event.target.value) selected=event.target.value; render(); };
 setInterval(() => {
-  if (!document.hidden && !frontPage && !newsType && selected === easternToday()) render();
+  if (!document.hidden && !standingsOpen && !frontPage && !newsType && selected === easternToday()) render();
 },60000);
 render();
 
-document.querySelectorAll('[data-open]').forEach(button => {
-  button.onclick = () => {
-    openSchedule(button.dataset.open);
-  };
-});

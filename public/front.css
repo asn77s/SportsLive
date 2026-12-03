@@ -5,8 +5,8 @@ body:has(#front:not([hidden])) main{padding-top:0}
 .edition,#front small,#front h2 span{font:bold 12px Georgia,serif;letter-spacing:.22em;text-transform:uppercase}
 .edition{margin-right:auto;margin-left:24px;padding:12px 24px;border-left:1px solid #850e22}
 .sportlinks{display:flex;border-block:2px solid #790e20;padding:5px 0}
-.sportlinks button{flex:1;font:bold clamp(16px,2.3vw,34px) Georgia;border-right:1px solid #a87862;padding:4px}
-.sportlinks button:first-child,.sportlinks button:hover{background:#780f1e;color:#fff7e8}
+.sportlinks a{text-align:center;text-decoration:none;color:var(--ink);flex:1;font:bold clamp(16px,2.3vw,34px) Georgia;border-right:1px solid #a87862;padding:4px}
+.sportlinks a[aria-current=page],.sportlinks a:hover{background:#780f1e;color:#fff7e8}
 .spread{display:grid;grid-template-columns:minmax(0,3fr) minmax(215px,1fr);gap:16px;padding:16px 0}
 .lead{position:relative;isolation:isolate;min-height:clamp(340px,39vw,590px);display:flex;align-items:stretch}
 .lead img{position:absolute;inset:0 0 0 auto;width:57%;height:100%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 24%);z-index:-1}
@@ -20,7 +20,7 @@ body:has(#front:not([hidden])) main{padding-top:0}
 .spread aside{border-left:1px solid #615145;padding-left:12px}
 #front h2{display:flex;justify-content:space-between;align-items:center;margin:0;background:#780e20;color:#fff6e8;padding:5px 10px;font:italic bold clamp(22px,2.4vw,38px) Georgia}
 .spread aside p{font:bold clamp(17px,1.6vw,25px) Georgia;margin:0;padding:10px 4px;border-bottom:1px solid #a59583}.spread aside p em{display:block;font-weight:normal;margin-top:4px}.spread aside i{color:#780e20}.spread aside img{width:100%;max-height:175px;object-fit:cover;margin-top:8px}
-@media(max-width:720px){.edition{display:none}.spread{grid-template-columns:1fr}.spread aside{border:0;padding:0}.lead{min-height:300px}.sportlinks button{font-size:clamp(13px,3.5vw,19px)}#front small{font-size:10px;letter-spacing:.12em}.minis{gap:12px}.leadcopy{width:61%}#front h1{font-size:clamp(38px,9vw,62px)}}
+@media(max-width:720px){.edition{display:none}.spread{grid-template-columns:1fr}.spread aside{border:0;padding:0}.lead{min-height:300px}.sportlinks a{font-size:clamp(13px,3.5vw,19px)}#front small{font-size:10px;letter-spacing:.12em}.minis{gap:12px}.leadcopy{width:61%}#front h1{font-size:clamp(38px,9vw,62px)}}
 
 .match-art{display:block;aspect-ratio:2.25;background-image:url("art/matchups.jpg");background-size:200% 300%;background-repeat:no-repeat}
 .art-0{background-position:left top}.art-1{background-position:right top}.art-2{background-position:left center}.art-3{background-position:right center}.art-4{background-position:left bottom}.art-5{background-position:right bottom}
@@ -33,3 +33,5 @@ body:has(#front:not([hidden])) main{padding-top:0}
 #date-strip {display:flex;overflow-x:auto;gap:.3rem;scrollbar-width:thin}
 #date-strip button {flex:1 0 auto;white-space:nowrap}
 @media(max-width:900px){.days{grid-template-columns:auto minmax(0,1fr) auto}.days label{grid-row:2;grid-column:1/-1;text-align:center}.days [data-step="1"]{grid-column:3;grid-row:1}}
+
+#tables {margin:20px 0;overflow-x:auto} #tables table {border-collapse:collapse;width:100%;margin:16px 0} #tables caption {text-align:left;font-weight:bold;padding:8px 0} #tables th,#tables td {padding:9px 8px;border-bottom:1px solid var(--line);text-align:center} #tables thead {background:var(--wine);color:white} #tables .club {text-align:left} #tables .club img {width:23px;height:23px;object-fit:contain;vertical-align:middle;margin-right:8px}
