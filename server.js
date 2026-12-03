@@ -78,7 +78,7 @@ async function monthGames(league,month) {
           const teams=event.competitions?.[0]?.competitors || [];
           const home=teams.find(t=>t.homeAway==='home')?.team?.displayName;
           const away=teams.find(t=>t.homeAway==='away')?.team?.displayName;
-          return [{date,start:instant.toISOString(),home:home || event.name,away:home?away:'',
+          return [{date,start:instant.toISOString(),homeLogo:teams.find(t=>t.homeAway==='home')?.team?.logo,awayLogo:teams.find(t=>t.homeAway==='away')?.team?.logo,home:home || event.name,away:home?away:'',
             status:event.competitions?.[0]?.timeValid===false?'Time TBA':easternTime.format(instant)+' ET'}];
         });
       }));
@@ -121,7 +121,7 @@ app.get(['/api/soccer','/api/schedule'], async (req, res) => {
     const next = new Date(day);
     next.setUTCDate(day.getUTCDate()+1);
     const dates = date.replaceAll('-','')+'-'+next.toISOString().slice(0,10).replaceAll('-','');
-    const [board,imported]=await Promise.all([scoreboard(feeds.get(league),league,dates).catch(()=>null),listings(league,date)]);
+    const [board,imported]=await Promise.all([scoreboard(feeds.get(league),league,dates).catch(()=>null),listings(league,date).catch(()=>[])]);
     if (!board && !imported.length && league!=='ufc') throw new Error('Schedule unavailable');
     const events=board?.events || [];
     const games = [];

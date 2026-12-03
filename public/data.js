@@ -2,6 +2,7 @@
 const sports = {
   Soccer: [
     ['Premier League', 'eng.1', 'Arsenal', 'Chelsea', '10:00 AM'],
+    ['Champions League', 'uefa.champions', 'Real Madrid', 'Bayern Munich', 'Time TBA'],
     ['La Liga', 'esp.1', 'Barcelona', 'Real Madrid', '3:00 PM'],
     ['Serie A', 'ita.1', 'Inter', 'Milan', '2:45 PM'],
     ['Bundesliga', 'ger.1', 'Bayern Munich', 'Dortmund', '12:30 PM'],

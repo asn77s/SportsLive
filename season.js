@@ -1,5 +1,6 @@
 // Public season exports contain UTC timestamps. Index by Eastern game date
 // before filtering so evening games stay on the correct local calendar day.
+const champions=require('./champions');
 const names = {'eng.1':'epl','esp.1':'la-liga','ger.1':'bundesliga','ita.1':'serie-a','fra.1':'ligue-1',nba:'nba',nfl:'nfl'};
 const easternDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 const easternTime=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
@@ -35,6 +36,7 @@ async function download(league,year) {
   }
 }
 async function listings(league,period) {
+  if (league==='uefa.champions') return champions(period);
   if (!names[league]) return [];
   const year=Number(period.slice(0,4)), month=Number(period.slice(5,7));
   const years=month>=7?[year,year-1]:[year-1,year];
@@ -54,10 +56,14 @@ function sameSide(a,b) {
 function addImported(games,extras) {
   const result=[...games];
   for (const game of extras) {
-    const match=result.some(g=>g.date===game.date &&
+    const match=result.find(g=>g.date===game.date &&
       (sameSide(g.home,game.home)||sameSide(g.away,game.away)||
        (sameSide(g.home,game.away)&&sameSide(g.away,game.home))));
     if (!match) result.push(game);
+    else if (sameSide(match.home,game.home) || sameSide(match.away,game.away)) {
+      match.homeLogo ||= game.homeLogo;
+      match.awayLogo ||= game.awayLogo;
+    }
   }
   return result.sort((a,b)=>(a.start||a.date).localeCompare(b.start||b.date));
 }
