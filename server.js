@@ -13,6 +13,7 @@ const easternDay = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',
 const easternTime = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
 const featured = require('./featured');
 const scoreboard = require('./scoreboard');
+const {listings,addImported}=require('./season');
 app.get('/api/featured', async (req,res) => {
   try { res.json({game:await featured(easternDay.format(new Date()))}); }
   catch { res.status(502).json({error:'Featured fixture unavailable.'}); }
@@ -43,14 +44,10 @@ async function boxingSchedule(date) {
     return {games,note:'TheSportsDB boxing calendar · provider dates. Live boxing scores are unavailable.'};
   }
 }
-app.get('/api/month',async (req,res)=>{
-  const {league,month}=req.query;
-  if ((!feeds.has(league) && league!=='boxing') || typeof month!=='string' ||
-      !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({error:'Invalid league or month.'});
+async function monthGames(league,month) {
   const [year,number]=month.split('-').map(Number);
   const last=new Date(Date.UTC(year,number,0)).toISOString().slice(0,10);
   const first=month+'-01';
-  try {
     let games;
     if (league==='boxing') {
       try { games=(await wbcCalendar(first,last)).games; }
@@ -78,12 +75,26 @@ app.get('/api/month',async (req,res)=>{
           if (!Number.isFinite(+instant)) return [];
           const date=easternDay.format(instant);
           if (date<from || date>to) return [];
-          return [{date,home:event.name || event.competitions?.[0]?.competitors?.map(c=>c.team?.displayName).join(' vs '),
+          const teams=event.competitions?.[0]?.competitors || [];
+          const home=teams.find(t=>t.homeAway==='home')?.team?.displayName;
+          const away=teams.find(t=>t.homeAway==='away')?.team?.displayName;
+          return [{date,start:instant.toISOString(),home:home || event.name,away:home?away:'',
             status:event.competitions?.[0]?.timeValid===false?'Time TBA':easternTime.format(instant)+' ET'}];
         });
       }));
       games=batches.flat();
     }
+  return games;
+}
+app.get('/api/month',async (req,res)=>{
+  const {league,month}=req.query;
+  if ((!feeds.has(league) && league!=='boxing') || typeof month!=='string' ||
+      !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({error:'Invalid league or month.'});
+  try {
+    const [base,extra]=await Promise.allSettled([monthGames(league,month),listings(league,month)]);
+    const imported=extra.status==='fulfilled'?extra.value:[];
+    if (base.status==='rejected' && !imported.length) throw base.reason;
+    const games=addImported(base.status==='fulfilled'?base.value:[],imported);
     res.set('Cache-Control','public, s-maxage=900').json({games});
   } catch { res.status(502).json({error:'Monthly listings unavailable.'}); }
 });
@@ -100,11 +111,19 @@ app.get(['/api/soccer','/api/schedule'], async (req, res) => {
   const saved = cache.get(key);
   if (saved && saved.expires > Date.now()) return res.json(saved.data);
   try {
-    if (league === 'boxing') return res.set('Cache-Control','public, s-maxage=300').json(await boxingSchedule(date));
+    if (league === 'boxing') {
+      const daily=await boxingSchedule(date).catch(()=>null);
+      if (daily?.games.length) return res.json(daily);
+      const month=await monthGames(league,date.slice(0,7)).catch(()=>null);
+      if (!daily && !month) throw new Error('Boxing schedule unavailable');
+      return res.set('Cache-Control','public, s-maxage=300').json({games:(month || []).filter(g=>g.date===date),note:'Published boxing calendar · organizer dates.'});
+    }
     const next = new Date(day);
     next.setUTCDate(day.getUTCDate()+1);
     const dates = date.replaceAll('-','')+'-'+next.toISOString().slice(0,10).replaceAll('-','');
-    const {events} = await scoreboard(feeds.get(league),league,dates);
+    const [board,imported]=await Promise.all([scoreboard(feeds.get(league),league,dates).catch(()=>null),listings(league,date)]);
+    if (!board && !imported.length && league!=='ufc') throw new Error('Schedule unavailable');
+    const events=board?.events || [];
     const games = [];
     for (const event of events) {
       if (easternDay.format(new Date(event.date)) !== date) continue;
@@ -124,7 +143,12 @@ app.get(['/api/soccer','/api/schedule'], async (req, res) => {
       }
       if (league === 'ufc' && !event.competitions.length) games.push({home:event.name,away:'',score:'',status:'Fight card'});
     }
-    const data = {games, updated:new Date().toISOString()};
+    if (!games.length && league==='ufc') {
+      const cards=await monthGames(league,date.slice(0,7)).catch(()=>null);
+      if (!cards && !board) throw new Error('Fight calendar unavailable');
+      games.push(...(cards || []).filter(card=>card.date===date));
+    }
+    const data = {games:addImported(games.map(game=>({...game,date})),imported), updated:new Date().toISOString()};
     if (cache.size >= 200) cache.delete(cache.keys().next().value);
     cache.set(key,{data,expires:Date.now()+60000});
     res.json(data);
