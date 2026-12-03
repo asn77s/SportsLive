@@ -11,27 +11,22 @@ feeds.set('ufc', 'mma/ufc');
 const cache = new Map();
 const easternDay = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 const easternTime = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
-// Selected dates from the WBC fight calendar. Times are unpublished.
-const announced = [
-  ['2026-11-20','Gabriela Fundora','Jasmina Zapotoczna'],
-  ['2026-11-20','Lauren Price','Michaela Kotaskova'],
-  ['2026-11-28','Agit Kabayel','Nelson Hysa'],
-  ['2026-11-29','Erika Bolivar','Roxana Maria Colmenarez']
-];
+const featured = require('./featured');
+app.get('/api/featured', async (req,res) => {
+  try { res.json({game:await featured(easternDay.format(new Date()))}); }
+  catch { res.status(502).json({error:'Featured fixture unavailable.'}); }
+});
 async function boxingSchedule(date) {
   const url = new URL('https://wbcboxing.com/en/wp-json/tribe/events/v1/events');
   url.search = new URLSearchParams({start_date:date+' 00:00:00',end_date:date+' 23:59:59',per_page:'100'});
-  try {
-    const response = await fetch(url,{signal:AbortSignal.timeout(4500)});
-    if (response.ok) {
-      const {events} = await response.json();
-      const games = events.filter(e => e.start_date?.startsWith(date)).map(e => ({
-        home:e.title.replace(/<[^>]*>/g,'').replaceAll('&amp;', '&'), away:'', score:'', status:'WBC event · local date'
-      }));
-      if (games.length) return {games};
-    }
-  } catch { /* Use the published listings below if the service is unavailable. */ }
-  return {games:announced.filter(row=>row[0]===date).map(([,home,away])=>({home,away,score:'vs',status:'Time unconfirmed'})), note:'Selected WBC listings · dates as announced by the organizer.'};
+  const response = await fetch(url,{signal:AbortSignal.timeout(5000)});
+  if (!response.ok) throw new Error('Calendar unavailable');
+  const {events} = await response.json();
+  const games = events.filter(e=>e.start_date?.startsWith(date)).map(e=>({
+    home:e.title.replace(/<[^>]*>/g,'').replaceAll('&amp;','&'), away:'', score:'',
+    status:'WBC event', state:'listed'
+  }));
+  return {games,note:'WBC calendar · organizer-local dates. Live boxing scores are unavailable.'};
 }
 app.get(['/api/soccer','/api/schedule'], async (req, res) => {
   const {league, date} = req.query;
@@ -50,6 +45,7 @@ app.get(['/api/soccer','/api/schedule'], async (req, res) => {
     const url = new URL('https://site.api.espn.com/apis/site/v2/sports/' + feeds.get(league) + '/scoreboard');
     const next = new Date(day);
     next.setUTCDate(day.getUTCDate()+1);
+    url.searchParams.set('limit','200');
     url.searchParams.set('dates', date.replaceAll('-','') + '-' + next.toISOString().slice(0,10).replaceAll('-',''));
     const response = await fetch(url, {signal: AbortSignal.timeout(6000)});
     if (!response.ok) throw new Error('Feed unavailable');
@@ -62,12 +58,14 @@ app.get(['/api/soccer','/api/schedule'], async (req, res) => {
         const home = teams.find(team => team.homeAway === 'home') || teams[0];
         const away = teams.find(team => team !== home);
         const status = contest.status || event.status;
-        const started = status?.type?.state !== 'pre';
+        const state = status?.type?.state;
+        const started = state === 'in' || state === 'post';
         const isFight = league === 'ufc';
         const name = side => side?.team?.displayName || side?.athlete?.displayName || 'TBD';
         const time = easternTime.format(new Date(isFight ? event.date : contest.date || event.date))+' ET';
-        games.push({home:name(home),away:name(away),score:started && !isFight && home?.score != null && away?.score != null ? home.score+' – '+away.score : 'vs',
-          status:started ? status.type.shortDetail : contest.timeValid === false ? 'Time TBA' : isFight ? 'Card starts '+time : time});
+        games.push({home:name(home),away:name(away),homeLogo:home?.team?.logo,awayLogo:away?.team?.logo,
+          state, start:event.date, broadcasts:(contest.broadcasts || []).flatMap(b=>b.names || []),score:started && !isFight && home?.score != null && away?.score != null ? home.score+' – '+away.score : 'vs',
+          status:started || /postponed|cancel|delay|suspend/i.test(status?.type?.name || '') ? status.type.shortDetail : contest.timeValid === false ? 'Time TBA' : isFight ? 'Card starts '+time : time});
       }
       if (league === 'ufc' && !event.competitions.length) games.push({home:event.name,away:'',score:'',status:'Fight card'});
     }

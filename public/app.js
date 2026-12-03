@@ -5,7 +5,7 @@ let newsType = '';
 let frontPage = true;
 
 let revision = 0;
-const expanded = new Set(['Basketball']);
+
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -13,12 +13,6 @@ function element(tag, text, className) {
   return node;
 }
 function option(value) { return new Option(value,value); }
-function match(home, away, score, status) {
-  const row = element('div', undefined, 'match');
-  row.append(element('b',home),element('i',score),element('b',away),element('time',status));
-  return row;
-}
-
 function drawDates() {
   const strip = byId('date-strip');
   strip.replaceChildren();
@@ -33,40 +27,14 @@ function drawDates() {
     strip.append(btn);
   }
 }
-async function liveLeague(target, code, requestedDate, version) {
-  try {
-    const response = await fetch('/api/schedule?'+new URLSearchParams({league:code,date:requestedDate}));
-    if (!response.ok) throw new Error();
-    const {games,note} = await response.json();
-    if (version !== revision || !target.isConnected) return;
-    target.replaceChildren(...games.map(game => match(game.home,game.away,game.score,game.status)));
-    if (!games.length) target.append(element('p','No events listed for this date.'));
-    if (note) target.append(element('small',note));
-  } catch {
-    if (version !== revision) return;
-    const retry = element('button','Retry');
-    retry.onclick = () => {target.textContent='Loading…'; liveLeague(target,code,requestedDate,version);};
-    target.replaceChildren(element('p','Schedule temporarily unavailable.'),retry);
-  }
-}
-function showPanel(panel,sport) {
-  panel.replaceChildren();
-  for (const [league,code] of sports[sport]) {
-    const target = element('div','Loading…');
-    panel.append(element('h3',league === 'Main card' ? sport+' card' : league),target);
-    liveLeague(target,code,selected,revision);
-  }
-  if (sport === 'Boxing') {
-    const source = element('a','World Boxing Council fight calendar');
-    source.href = 'https://wbcboxing.com/en/events/';
-    panel.append(source);
-  }
-}
 function render() {
   revision++;
   byId('front').hidden = !frontPage;
-  document.querySelector('.days').hidden = frontPage;
-  byId('dateline').hidden = frontPage;
+  const scheduleOpen = !frontPage && !newsType;
+  byId('schedule').hidden = !scheduleOpen;
+  document.body.classList.toggle('scores-view',scheduleOpen);
+  document.querySelector('.days').hidden = !newsType;
+  byId('dateline').hidden = !newsType;
   if (frontPage) {
     byId('board').hidden = true;
     byId('press').hidden = true;
@@ -75,24 +43,10 @@ function render() {
   byId('date').value = selected;
   byId('dateline').textContent = new Date(selected+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'})+' · All times Eastern';
   drawDates();
-  byId('board').hidden = Boolean(newsType);
+  byId('board').hidden = true;
   byId('press').hidden = !newsType;
   if (newsType) { showNews(); return; }
-  byId('board').replaceChildren();
-  for (const sport of Object.keys(sports)) {
-    const details = element('details',undefined,'sport');
-    const panel = element('div',undefined,'panel');
-    details.open = expanded.has(sport);
-    details.append(element('summary',sport),panel);
-    byId('board').append(details);
-    if (details.open) showPanel(panel,sport);
-    details.ontoggle = () => {
-      if (details.open) {
-        expanded.add(sport);
-        if (!panel.childElementCount) showPanel(panel,sport);
-      } else { expanded.delete(sport); panel.replaceChildren(); }
-    };
-  }
+  loadSchedule(selected,revision);
 }
 function updateTeams() {
   const sport = byId('sport').value;
@@ -121,14 +75,13 @@ document.querySelectorAll('[data-news]').forEach(b => b.onclick = () => { frontP
 document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { selected=moveDay(selected,Number(b.dataset.step)); render(); });
 byId('date').onchange = event => { if (event.target.value) selected=event.target.value; render(); };
 setInterval(() => {
-  if (!document.hidden && !frontPage && !newsType && expanded.size && selected === easternToday()) render();
+  if (!document.hidden && !frontPage && !newsType && selected === easternToday()) render();
 },60000);
 render();
 
 document.querySelectorAll('[data-open]').forEach(button => {
   button.onclick = () => {
-    expanded.clear();
-    expanded.add(button.dataset.open);
+    scheduleScope = button.dataset.open;
     byId('scores').click();
   };
 });
