@@ -94,7 +94,7 @@ app.get('/api/month',async (req,res)=>{
     const [base,extra]=await Promise.allSettled([monthGames(league,month),listings(league,month)]);
     const imported=extra.status==='fulfilled'?extra.value:[];
     if (base.status==='rejected' && !imported.length) throw base.reason;
-    const games=addImported(base.status==='fulfilled'?base.value:[],imported);
+    const games=addImported(base.status==='fulfilled'?base.value:[],imported,league);
     res.set('Cache-Control','public, s-maxage=900').json({games});
   } catch { res.status(502).json({error:'Monthly listings unavailable.'}); }
 });
@@ -148,7 +148,7 @@ app.get(['/api/soccer','/api/schedule'], async (req, res) => {
       if (!cards && !board) throw new Error('Fight calendar unavailable');
       games.push(...(cards || []).filter(card=>card.date===date));
     }
-    const data = {games:addImported(games.map(game=>({...game,date})),imported), updated:new Date().toISOString()};
+    const data = {games:addImported(games.map(game=>({...game,date})),imported,league), updated:new Date().toISOString()};
     if (cache.size >= 200) cache.delete(cache.keys().next().value);
     cache.set(key,{data,expires:Date.now()+60000});
     res.json(data);

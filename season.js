@@ -44,7 +44,7 @@ async function listings(league,period) {
   return sets.flatMap(result=>result.status==='fulfilled'?[...result.value.entries()]
     .filter(([date])=>date.startsWith(period)).flatMap(([,games])=>games):[]);
 }
-const aliases={spurs:'tottenhamhotspur',wolves:'wolverhamptonwanderers',manutd:'manchesterunited',mancity:'manchestercity',inter:'internazionale',psg:'parissaintgermain'};
+const aliases={bayernmunchen:'bayernmunich',slaviapraha:'slaviaprague',spurs:'tottenhamhotspur',wolves:'wolverhamptonwanderers',manutd:'manchesterunited',mancity:'manchestercity',inter:'internazionale',psg:'parissaintgermain'};
 function normalize(name) {
   const cleaned=(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
   return aliases[cleaned] || cleaned;
@@ -53,7 +53,17 @@ function sameSide(a,b) {
   const x=normalize(a),y=normalize(b);
   return x && y && (x===y || Math.min(x.length,y.length)>=4 && (x.includes(y)||y.includes(x)));
 }
-function addImported(games,extras) {
+function addImported(games,extras,league) {
+  if (league==='uefa.champions' && extras.length) {
+    // Keep one row per UEFA match ID, even when both participants are still TBD.
+    const officialDates=new Set(extras.map(game=>game.date));
+    const rows=extras.map(game=>{
+      const live=games.find(g=>g.date===game.date && (sameSide(g.home,game.home) || sameSide(g.away,game.away)) && g.home!=='TBD' && g.away!=='TBD');
+      if (!live) return game;
+      return {...game,...live,homeLogo:live.homeLogo || game.homeLogo,awayLogo:live.awayLogo || game.awayLogo};
+    });
+    return rows.concat(games.filter(g=>!officialDates.has(g.date))).sort((a,b)=>(a.start || a.date).localeCompare(b.start || b.date));
+  }
   const result=[...games];
   for (const game of extras) {
     const match=result.find(g=>g.date===game.date &&
