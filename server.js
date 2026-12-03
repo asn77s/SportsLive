@@ -17,7 +17,7 @@ app.get('/api/featured', async (req,res) => {
   try { res.json({game:await featured(easternDay.format(new Date()))}); }
   catch { res.status(502).json({error:'Featured fixture unavailable.'}); }
 });
-async function boxingSchedule(date) {
+async function wbcCalendar(date) {
   const url = new URL('https://wbcboxing.com/en/wp-json/tribe/events/v1/events');
   url.search = new URLSearchParams({start_date:date+' 00:00:00',end_date:date+' 23:59:59',per_page:'100'});
   const response = await fetch(url,{signal:AbortSignal.timeout(5000)});
@@ -28,6 +28,20 @@ async function boxingSchedule(date) {
     status:'WBC event', state:'listed'
   }));
   return {games,note:'WBC calendar · organizer-local dates. Live boxing scores are unavailable.'};
+}
+async function boxingSchedule(date) {
+  try { return await wbcCalendar(date); }
+  catch {
+    const url=new URL('https://www.thesportsdb.com/api/v1/json/123/eventsday.php');
+    url.search=new URLSearchParams({d:date,s:'Boxing'});
+    const response=await fetch(url,{signal:AbortSignal.timeout(6500)});
+    if (!response.ok) throw new Error('Boxing calendar unavailable');
+    const data=await response.json();
+    if (data.events!==null && !Array.isArray(data.events)) throw new Error('Invalid boxing calendar');
+    const games=(data.events || []).filter(e=>e.strSport==='Boxing' && e.dateEvent===date)
+      .map(e=>({home:e.strEvent,away:'',score:'',status:e.strStatus || 'Listed bout',state:'listed'}));
+    return {games,note:'TheSportsDB boxing calendar · provider dates. Live boxing scores are unavailable.'};
+  }
 }
 app.get(['/api/soccer','/api/schedule'], async (req, res) => {
   const {league, date} = req.query;
