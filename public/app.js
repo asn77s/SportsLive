@@ -2,7 +2,10 @@ const byId = id => document.getElementById(id);
 const today = easternToday();
 let selected = today;
 let newsType = '';
-let frontPage = true;
+const requestedSchedule = new URLSearchParams(location.search).get('schedule');
+const initialSport = Object.keys(sports).find(name=>name.toLowerCase()===requestedSchedule);
+let frontPage = !initialSport && requestedSchedule!=='all';
+if (initialSport) scheduleScope=initialSport;
 
 let revision = 0;
 
@@ -69,7 +72,11 @@ byId('sport').append(...Object.keys(sports).map(option));
 updateTeams();
 byId('sport').onchange = () => { updateTeams(); showNews(); };
 byId('team').onchange = showNews;
-byId('scores').onclick = () => { frontPage=false; newsType=''; byId('menu').open=false; render(); };
+function openSchedule(scope) {
+  scheduleScope=scope;
+  frontPage=false; newsType=''; byId('menu').open=false; render();
+}
+byId('scores').onclick=()=>openSchedule('All leagues');
 document.querySelectorAll('[data-news]').forEach(b => b.onclick = () => { frontPage=false; newsType=b.dataset.news; byId('menu').open=false; render(); });
 
 document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { selected=moveDay(selected,Number(b.dataset.step)); render(); });
@@ -81,7 +88,6 @@ render();
 
 document.querySelectorAll('[data-open]').forEach(button => {
   button.onclick = () => {
-    scheduleScope = button.dataset.open;
-    byId('scores').click();
+    openSchedule(button.dataset.open);
   };
 });

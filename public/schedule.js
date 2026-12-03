@@ -68,7 +68,7 @@ function paintSchedule() {
       timed.push(...games.map(game=>({game,name:record.name})));
       continue;
     } else if (games.length) card.append(...games.map(fixtureRow));
-    else if (scheduleScope==='All leagues' || search || active('live-only') || active('on-tv')) continue;
+    else if (search || active('live-only') || active('on-tv')) continue;
     else card.append(element('p','No events listed for this date.'));
     if (record.note) card.append(element('p',record.note));
     target.append(card);
@@ -145,6 +145,6 @@ async function loadDaily(panel) {
   } catch {message.textContent='Schedule feed unavailable.';}
   const sport=leagueRows.find(row=>row.code===code).sport;
   const link=element('button','View '+sport+' schedule ›');
-  link.onclick=()=>{scheduleScope=sport;byId('scores').click();};
+  link.onclick=()=>openSchedule(sport);
   panel.append(link);
 }
