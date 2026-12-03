@@ -69,8 +69,8 @@ function paintSchedule() {
       continue;
     } else if (games.length) card.append(...games.map(fixtureRow));
     else if (search || active('live-only') || active('on-tv')) continue;
-    else card.append(element('p','No events listed for this date.'));
-    if (record.note) card.append(element('p',record.note));
+    else card.open=false;
+    if (record.note && games.length) card.append(element('p',record.note));
     target.append(card);
   }
   if (timed.length) {
@@ -134,7 +134,8 @@ async function loadDaily(panel) {
     const response=await fetch('/api/schedule?'+new URLSearchParams({league:code,date:day}));
     if (!response.ok) throw new Error();
     const {games}=await response.json();
-    message.textContent=games.length?'Today':'No events listed today.';
+    if (games.length) message.textContent='Today';
+    else message.remove();
     for (const game of games.slice(0,2)) {
       const item=element('div',undefined,'daily-game');
       item.append(side(game.home,game.homeLogo));
