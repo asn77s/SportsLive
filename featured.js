@@ -1,4 +1,5 @@
-// Editorial shortlist for the weekly front-page soccer fixture.
+const scoreboard = require('./scoreboard');
+// Prominent teams considered for the weekly front-page fixture.
 const clubs = {
   'eng.1': ['Arsenal', 'Chelsea', 'Liverpool', 'Manchester City', 'Manchester United', 'Tottenham'],
   'esp.1': ['Real Madrid', 'Barcelona', 'Atlético Madrid'],
@@ -25,7 +26,7 @@ async function choose(today) {
   const compact = day => day.toISOString().slice(0,10).replaceAll('-','');
   const dates = compact(start)+'-'+compact(end);
   const results = await Promise.allSettled(Object.entries(clubs).map(async ([code, names]) => {
-    const board = await json(feed(code)+'/scoreboard?limit=200&dates='+dates);
+    const board = await scoreboard(feed(code).slice(base.length),code,dates);
     return board.events.flatMap(event => {
       const game = event.competitions[0];
       if (game?.status?.type?.state !== 'pre' || Date.parse(event.date)<=Date.now()) return [];

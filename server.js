@@ -12,6 +12,7 @@ const cache = new Map();
 const easternDay = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 const easternTime = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
 const featured = require('./featured');
+const scoreboard = require('./scoreboard');
 app.get('/api/featured', async (req,res) => {
   try { res.json({game:await featured(easternDay.format(new Date()))}); }
   catch { res.status(502).json({error:'Featured fixture unavailable.'}); }
@@ -42,14 +43,10 @@ app.get(['/api/soccer','/api/schedule'], async (req, res) => {
   if (saved && saved.expires > Date.now()) return res.json(saved.data);
   try {
     if (league === 'boxing') return res.set('Cache-Control','public, s-maxage=300').json(await boxingSchedule(date));
-    const url = new URL('https://site.api.espn.com/apis/site/v2/sports/' + feeds.get(league) + '/scoreboard');
     const next = new Date(day);
     next.setUTCDate(day.getUTCDate()+1);
-    url.searchParams.set('limit','200');
-    url.searchParams.set('dates', date.replaceAll('-','') + '-' + next.toISOString().slice(0,10).replaceAll('-',''));
-    const response = await fetch(url, {signal: AbortSignal.timeout(6000)});
-    if (!response.ok) throw new Error('Feed unavailable');
-    const {events} = await response.json();
+    const dates = date.replaceAll('-','')+'-'+next.toISOString().slice(0,10).replaceAll('-','');
+    const {events} = await scoreboard(feeds.get(league),league,dates);
     const games = [];
     for (const event of events) {
       if (easternDay.format(new Date(event.date)) !== date) continue;
