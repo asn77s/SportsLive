@@ -1,6 +1,9 @@
 const byId = id => document.getElementById(id);
 const today = easternToday();
-let selected = today;
+const linkedDay = new URLSearchParams(location.search).get('date');
+const parsedDay = new Date(linkedDay+'T12:00:00Z');
+let selected = /^\d{4}-\d{2}-\d{2}$/.test(linkedDay) && Number.isFinite(+parsedDay) &&
+  parsedDay.toISOString().slice(0,10)===linkedDay ? linkedDay : today;
 let newsType = '';
 const requestedSchedule = new URLSearchParams(location.search).get('schedule');
 const initialSport = Object.keys(sports).find(name=>name.toLowerCase()===requestedSchedule);

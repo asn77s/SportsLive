@@ -17,14 +17,14 @@ app.get('/api/featured', async (req,res) => {
   try { res.json({game:await featured(easternDay.format(new Date()))}); }
   catch { res.status(502).json({error:'Featured fixture unavailable.'}); }
 });
-async function wbcCalendar(date) {
+async function wbcCalendar(date,end=date) {
   const url = new URL('https://wbcboxing.com/en/wp-json/tribe/events/v1/events');
-  url.search = new URLSearchParams({start_date:date+' 00:00:00',end_date:date+' 23:59:59',per_page:'100'});
+  url.search = new URLSearchParams({start_date:date+' 00:00:00',end_date:end+' 23:59:59',per_page:'100'});
   const response = await fetch(url,{signal:AbortSignal.timeout(5000)});
   if (!response.ok) throw new Error('Calendar unavailable');
   const {events} = await response.json();
-  const games = events.filter(e=>e.start_date?.startsWith(date)).map(e=>({
-    home:e.title.replace(/<[^>]*>/g,'').replaceAll('&amp;','&'), away:'', score:'',
+  const games = events.filter(e=>e.start_date?.slice(0,10)>=date && e.start_date.slice(0,10)<=end).map(e=>({
+    date:e.start_date.slice(0,10),home:e.title.replace(/<[^>]*>/g,'').replaceAll('&amp;','&'), away:'', score:'',
     status:'WBC event', state:'listed'
   }));
   return {games,note:'WBC calendar · organizer-local dates. Live boxing scores are unavailable.'};
@@ -43,6 +43,50 @@ async function boxingSchedule(date) {
     return {games,note:'TheSportsDB boxing calendar · provider dates. Live boxing scores are unavailable.'};
   }
 }
+app.get('/api/month',async (req,res)=>{
+  const {league,month}=req.query;
+  if ((!feeds.has(league) && league!=='boxing') || typeof month!=='string' ||
+      !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({error:'Invalid league or month.'});
+  const [year,number]=month.split('-').map(Number);
+  const last=new Date(Date.UTC(year,number,0)).toISOString().slice(0,10);
+  const first=month+'-01';
+  try {
+    let games;
+    if (league==='boxing') {
+      try { games=(await wbcCalendar(first,last)).games; }
+      catch {
+        const url=new URL('https://www.thesportsdb.com/api/v1/json/123/eventsseason.php');
+        url.search=new URLSearchParams({id:'4445',s:String(year)});
+        const response=await fetch(url,{signal:AbortSignal.timeout(6500)});
+        if (!response.ok) throw new Error('Boxing season unavailable');
+        const body=await response.json();
+        if (!Array.isArray(body.events) && body.events!==null) throw new Error('Invalid season');
+        games=(body.events || []).filter(e=>e.dateEvent?.startsWith(month+'-')).map(e=>({
+          date:e.dateEvent,home:e.strEvent,status:e.strStatus || 'Listed bout'
+        }));
+      }
+    } else {
+      // Split busy NBA months so no request exceeds the scoreboard event limit.
+      const ranges=[[first,month+'-15'],[month+'-16',last]];
+      const batches=await Promise.all(ranges.map(async ([from,to])=>{
+        const boundary=new Date(to+'T12:00:00Z');
+        boundary.setUTCDate(boundary.getUTCDate()+1);
+        const dates=from.replaceAll('-','')+'-'+boundary.toISOString().slice(0,10).replaceAll('-','');
+        const {events}=await scoreboard(feeds.get(league),league,dates);
+        return events.flatMap(event=>{
+          const instant=new Date(event.date);
+          if (!Number.isFinite(+instant)) return [];
+          const date=easternDay.format(instant);
+          if (date<from || date>to) return [];
+          return [{date,home:event.name || event.competitions?.[0]?.competitors?.map(c=>c.team?.displayName).join(' vs '),
+            status:event.competitions?.[0]?.timeValid===false?'Time TBA':easternTime.format(instant)+' ET'}];
+        });
+      }));
+      games=batches.flat();
+    }
+    res.set('Cache-Control','public, s-maxage=900').json({games});
+  } catch { res.status(502).json({error:'Monthly listings unavailable.'}); }
+});
 app.get(['/api/soccer','/api/schedule'], async (req, res) => {
   const {league, date} = req.query;
   if ((!feeds.has(league) && league !== 'boxing') || (req.path === '/api/soccer' && !leagues.has(league)) || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {

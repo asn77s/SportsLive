@@ -1,0 +1,9 @@
+a {color:var(--wine)}
+.year-controls,#months {display:flex;flex-wrap:wrap;gap:8px}
+.year-controls label {margin-right:12px}
+#months {border-block:1px solid var(--wine);margin:18px 0}
+#months button[aria-pressed=true] {background:var(--wine);color:white}
+#list section {border-top:2px solid var(--wine);padding:12px 0}
+#list h3 {font:bold 21px Georgia,serif;letter-spacing:normal;text-transform:none;margin:0}
+.fixture-day {display:grid;grid-template-columns:minmax(65px,90px) 1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+@media(max-width:540px){.fixture-day{font-size:15px}.mast nav{font-size:15px}#months button{padding:7px}}
