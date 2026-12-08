@@ -114,9 +114,18 @@ async function loadFeature() {
     for (const team of game.teams) logos.append(side(team.name,team.logo));
     copy.append(logos);
     if (game.photo) {
-      const img=element('img'); img.alt=game.photo.caption; img.src=game.photo.url;
+      const img=element('img'); const choices=game.photos || [game.photo];
       const credit=element('small',game.photo.credit,'photo-credit');
-      img.onerror=()=>{img.remove();credit.remove();};
+      const showNext=()=>{
+        const photo=choices.shift();
+        if (!photo) {img.remove();credit.remove();return;}
+        img.alt=photo.caption;
+        img.classList.toggle('portrait',!!photo.portrait);
+        credit.textContent=photo.credit;
+        img.src=photo.url;
+      };
+      img.onerror=showNext;
+      showNext();
       lead.prepend(img); lead.append(credit);
     }
   } catch {
