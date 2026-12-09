@@ -46,6 +46,33 @@ async function teamPanel(path, team, eventKey) {
   }
   return panel;
 }
+async function nextTeamGame(path, section) {
+  const data = await json(base + path + '/teams?limit=100');
+  const teams = (data.sports?.[0]?.leagues?.[0]?.teams || []).map(row => row.team);
+  const resolve = name => teams.find(t => [t.displayName,t.shortDisplayName,t.name,t.abbreviation].some(n=>n && n.toLowerCase()===name.toLowerCase()));
+  const periods = [...new Set([0,21,46].map(days=>new Date(Date.now()+days*86400000).toISOString().slice(0,7)))];
+  const {listings} = require('./season');
+  const imports = await Promise.all(periods.map(period=>listings(section,period)));
+  const games = imports.flat().filter(g=>g.state==='pre' && Date.parse(g.start)>Date.now()).map(g=>({
+    id:[section,g.start,g.home,g.away].join('/'),path,date:g.start,timeKnown:true,league:section.toUpperCase(),
+    sides:[resolve(g.home),resolve(g.away)]
+  })).filter(g=>g.sides.every(Boolean));
+  if (!games.length) {
+    // Individual club schedules also cover games omitted from the league-wide scoreboard.
+    const results = await Promise.allSettled(teams.map(async team => {
+      const schedule = await json(base+path+'/teams/'+team.id+'/schedule');
+      return (schedule.events || []).flatMap(e=>{
+        const c=e.competitions?.[0];
+        const status=(c?.status || e.status)?.type;
+        if (!c || !status || status.state!=='pre' || /postpon|cancel|suspend/i.test(status.name+' '+status.detail) || !(Date.parse(e.date)>Date.now())) return [];
+        const sides=c.competitors.map(side=>teams.find(t=>String(t.id)===String(side.team?.id)));
+        return sides.length===2 && sides.every(Boolean) ? [{id:e.id,path,date:e.date,timeKnown:c.timeValid!==false,league:section.toUpperCase(),sides}] : [];
+      });
+    }));
+    for (const result of results) if (result.status==='fulfilled') games.push(...result.value);
+  }
+  return games.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];
+}
 async function edition(section) {
   const now = Date.now();
   const stamp = t => new Date(t).toISOString().slice(0,10).replaceAll('-','');
@@ -61,8 +88,9 @@ async function edition(section) {
       return [{path, date, timeKnown:contest.timeValid!==false, league:result.leagues?.[0]?.name || section.toUpperCase(), sides, id:String(event.id || [date,...sides.map(t=>t.displayName)].join('/'))}];
     });
   }));
-  if (boards.every(b => b.status==='rejected')) throw new Error('Schedule unavailable');
-  const game = boards.flatMap(b => b.status==='fulfilled'?b.value:[]).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];
+  if (section==='soccer' && boards.every(b => b.status==='rejected')) throw new Error('Schedule unavailable');
+  let game = boards.flatMap(b => b.status==='fulfilled'?b.value:[]).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];
+  if (!game && section!=='soccer') game = await nextTeamGame(sections[section][0],section);
   if (!game) return null;
   const teams = await Promise.all(game.sides.map(t=>teamPanel(game.path,t,game.id)));
   return {id:game.id, league:game.league, date:game.date, timeKnown:game.timeKnown, teams};
