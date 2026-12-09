@@ -8,87 +8,35 @@ body:has(#front:not([hidden])) header {border-block:5px double #690e26;margin-to
 body:has(#front:not([hidden])) .brand {font:bold italic clamp(48px,7.8vw,120px)/1 Georgia;letter-spacing:-.075em}
 body:has(#front:not([hidden])) .brand i {color:var(--wine)}
 body:has(#front:not([hidden])) .edition {font:italic clamp(18px,2.3vw,35px) Georgia;text-transform:none;letter-spacing:0;border-color:#221b18;margin:0}
-.print-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:14px 0}
-#front .print-grid .lead,#front .print-card {background-color:#e3ded5;border:2px solid #690e26;outline:1px solid #690e26;outline-offset:-6px;isolation:isolate;position:relative;overflow:hidden}
-#front .print-grid .lead {display:block;grid-area:1/1/3/5;min-height:clamp(360px,37vw,550px);padding:0}
-#front .print-grid .lead>img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;mask-image:none;z-index:-2}
-#front .print-grid .lead>img.portrait {object-fit:contain;background:#282724}
-#front .print-grid .leadcopy,#front .card-copy {background:linear-gradient(105deg,#faf5e9 8%,#faf5e9ef 63%,transparent 100%);padding:clamp(14px,1.5vw,26px);width:57%;position:relative}
-#front .print-grid .leadcopy h1 {font-size:clamp(32px,4.8vw,78px);line-height:.96;margin:9px 0}
-#front .print-grid .leadcopy em {color:#690e26}
-#front .feature-teams {display:none}
-#front .inset {position:absolute;left:2%;bottom:4%;width:20%;aspect-ratio:1;border:4px double white;box-shadow:0 0 0 1px black}
-#front #feature-credit {position:absolute;bottom:4px;left:4px;color:#221b18;background:#faf5e9;font:10px Georgia;letter-spacing:0;text-transform:none}
-#front .photo-controls {position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
-#front .photo-controls button {background:#faf5e9;border:1px solid black;padding:6px 10px;font:bold 14px Georgia}
-.print-card {grid-column:span 2;min-height:clamp(165px,15vw,245px)}
-#front .card-copy {padding:14px;width:63%;min-height:55%}
-#front .card-copy h2 {display:block;font:bold clamp(22px,2.3vw,39px)/1 Georgia;background:none;color:#221b18;padding:0;text-transform:uppercase;letter-spacing:-.05em}
-#front .card-copy p,#front .card-copy a,#front .card-copy button {font:italic 16px/1.1 Georgia;margin:6px 0;color:#221b18}
-#front .card-copy button {text-align:left;padding:0;text-decoration:underline}
-#front .daily-game {padding:4px 0;font-size:13px}
-#front .daily-game .team-name img {width:16px;height:16px}
-#front .daily-game em {font-size:12px}
-[class*="paper-"] {background-position:center,center;background-size:cover,cover;background-repeat:no-repeat}
-.print-card[class*="paper-"] {background-position:center 35%,center 35%}
 .news-item {display:grid;grid-template-columns:minmax(100px,24%) 1fr;gap:18px;align-items:center;border-top:1px solid var(--line);padding:12px 0;color:inherit;text-decoration:none}
 .news-item h2 {font-size:clamp(20px,3vw,36px);margin:.2em 0}
 .news-photo {display:block;aspect-ratio:16/10;overflow:hidden}
 .news-photo img {width:100%;height:100%;object-fit:cover}
-@media(max-width:760px){
- .mast {gap:8px}.mast .sportlinks {gap:3px}.mast .edition{display:none}
- #front .print-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- #front .print-grid .lead {grid-area:auto;grid-column:1/-1;min-height:340px}
- .print-card {grid-column:span 1}.print-card:last-child {grid-column:1/-1}
- #front .card-copy {width:85%}
-}
-@media(max-width:480px){
- .mast {justify-content:space-between}.mast .sportlinks {order:3;width:100%}
- #front .print-grid {grid-template-columns:1fr}
- #front .print-grid .leadcopy {width:74%}
- #front .card-copy {width:62%}.print-card {min-height:190px}
-}
-
-#front .print-grid .lead, #front .print-card {
-  display: grid;
-  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
-  background: var(--paper);
-}
-#front .print-grid .leadcopy, #front .card-copy {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: center;
-  width: 100%;
-  min-height: 0;
-  background: var(--paper);
-  overflow-wrap: anywhere;
-}
-#front .card-copy h2, #front .leadcopy h1, #front .card-copy button, #front .card-copy a {color:var(--wine)}
-#front .card-copy {container-type:inline-size}
-#front .card-copy h2 {font-size:clamp(14px,14cqi,34px);overflow-wrap:normal}
-#front .print-grid .lead > img, #front .panel-photo {
-  grid-column: 2;
-  grid-row: 1;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: var(--focus, center);
-  z-index: 0;
-  filter: none;
-}
-#front .panel-photo {background-repeat:no-repeat;background-size:cover;background-position:var(--focus, center)}
-#front .photo-controls button {border-color:var(--wine);color:var(--wine)}
-#front .print-grid .lead {padding-bottom:36px}
-@media (max-width:600px) {
-  #front .print-grid .lead {display:flex;flex-direction:column;padding:0 0 38px}
-  #front .print-grid .lead > img {position:static;order:-1;aspect-ratio:16/10;height:auto}
-  #front .print-grid .leadcopy {align-self:start}
-}
 .paper-duel {--focus:50% 48%;background-image:url('https://images.pexels.com/photos/29357732/pexels-photo-29357732.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85'),url('https://images.pexels.com/photos/39876175/pexels-photo-39876175.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85')}
 .paper-dunk {--focus:50% 36%;background-image:url('https://images.pexels.com/photos/2874717/pexels-photo-2874717.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85'),url('https://images.pexels.com/photos/30986337/pexels-photo-30986337.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85')}
 .paper-rush {--focus:50% 46%;background-image:url('https://images.pexels.com/photos/16545264/pexels-photo-16545264.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85'),url('https://images.pexels.com/photos/13848891/pexels-photo-13848891.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85')}
 .paper-boxing {--focus:50% 40%;background-image:url('https://images.pexels.com/photos/28238758/pexels-photo-28238758.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85'),url('https://images.pexels.com/photos/2691311/pexels-photo-2691311.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85')}
 .paper-mma {--focus:50% 40%;background-image:url('https://images.pexels.com/photos/5616798/pexels-photo-5616798.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85'),url('https://images.pexels.com/photos/28550404/pexels-photo-28550404.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85')}
 .paper-transfer {--focus:50% 48%;background-image:url('https://images.pexels.com/photos/38258570/pexels-photo-38258570.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85'),url('https://images.pexels.com/photos/38740311/pexels-photo-38740311.jpeg?auto=compress&cs=tinysrgb&w=1100&q=85')}
+.news-photo {background-size:cover;background-position:center}
+body:has(#front:not([hidden])) .brand {color:var(--wine)}
+body:has(#front:not([hidden])) .edition {color:var(--wine);font-weight:bold}
+.match-spread {display:grid;grid-template-columns:1.14fr 1fr;gap:8px;padding:12px 0;color:var(--wine)}
+.match-panel {min-width:0;border:3px double var(--wine);padding:5px;background:#faf5e9;display:flex;flex-direction:column;text-align:center}
+.match-panel:first-child {grid-row:span 2}
+.match-pair {display:flex;overflow:hidden;min-height:0;flex:1;background:#302e2c}
+.match-face {position:relative;flex:1;min-width:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 48% 36%,#888 0,#454545 49%,#282828 100%);color:white;font:bold 24px Georgia}
+.match-face + .match-face {border-left:3px double #eee6db}
+.match-face img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:grayscale(1) contrast(1.08)}
+.match-face img[data-kind=portrait] {object-fit:contain;object-position:center bottom}
+.match-face img[data-kind=logo] {object-fit:contain;padding:15%}
+.match-pair {min-height:clamp(145px,12vw,220px)}
+.match-panel:first-child .match-pair {min-height:clamp(310px,30vw,530px)}
+.match-caption {padding:8px 4px 5px}
+.match-kicker {display:flex;gap:8px;justify-content:center;align-items:center;font:bold clamp(13px,1.35vw,23px)/1.15 Georgia;text-transform:uppercase}
+.match-kicker::before,.match-kicker::after {content:'';flex:1;border-top:1px solid var(--wine)}
+#front .match-title {display:block;background:none;color:var(--wine);margin:3px 0;padding:0;font:bold clamp(28px,3.2vw,58px)/1 Georgia;letter-spacing:-.045em}
+#front .match-panel:first-child .match-title {font-size:clamp(36px,5vw,86px);font-style:italic}
+.match-time {font:italic 14px Georgia;color:#584338}
+.edition-status {margin:auto;padding:36px 10px;display:grid;gap:8px}
+@media(max-width:720px){.match-spread{grid-template-columns:1fr}.match-panel:first-child{grid-row:auto}.match-panel:first-child .match-pair{min-height:clamp(210px,64vw,370px)}.match-pair{min-height:clamp(165px,42vw,300px)}.mast{gap:8px}.mast .edition{display:none}.mast .sportlinks{gap:6px;flex-wrap:wrap}}

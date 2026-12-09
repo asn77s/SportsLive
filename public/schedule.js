@@ -20,10 +20,7 @@ function scheduleInit() {
   byId('schedule-date').onchange = event => {
     if (event.target.value) {selected=event.target.value;render();}
   };
-  if (standingsOpen) return;
-  for (const panel of document.querySelectorAll('[data-daily]')) loadDaily(panel);
-  startFeatureGallery();
-  loadFeature();
+  if (frontPage) startMatchEdition();
 }
 function side(name,logo) {
   const node = element('span',name,'team-name');
@@ -98,127 +95,74 @@ async function loadSchedule(date, version) {
     if (version===revision) paintSchedule();
   }));
 }
-const editionPhotos = [
-  {
-    "url": "https://images.pexels.com/photos/29357732/pexels-photo-29357732.jpeg?auto=compress&cs=tinysrgb&w=1800&q=85",
-    "caption": "Soccer players contest the ball",
-    "credit": "Davide Gargiulo / Pexels"
-  },
-  {
-    "url": "https://images.pexels.com/photos/16545264/pexels-photo-16545264.jpeg?auto=compress&cs=tinysrgb&w=1800&q=85",
-    "caption": "Football players tackle on the field",
-    "credit": "Saulo Leite / Pexels"
-  },
-  {
-    "url": "https://images.pexels.com/photos/28238758/pexels-photo-28238758.jpeg?auto=compress&cs=tinysrgb&w=1800&q=85",
-    "caption": "Boxers compete in the ring",
-    "credit": "Franco Monsalvo / Pexels"
-  }
-];
-let featurePhotos = editionPhotos.slice();
-let photoIndex = 0;
-let photoRequest = 0;
 
-function advanceFeaturePhoto() {
-  const request = ++photoRequest;
-  const visible = byId('feature-photo');
-  const choices = featurePhotos.slice();
-  let index = photoIndex;
-  let attempts = 0;
-  function tryNext() {
-    if (request !== photoRequest || attempts >= choices.length) return;
-    index = (index + 1) % choices.length;
-    attempts++;
-    const photo = choices[index];
-    const candidate = new Image();
-    const timeout = setTimeout(() => { candidate.onload = candidate.onerror = null; tryNext(); }, 3500);
-    candidate.onload = () => {
-      clearTimeout(timeout);
-      if (request !== photoRequest) return;
-      if (candidate.naturalWidth < 900 || candidate.naturalWidth < candidate.naturalHeight) { tryNext(); return; }
-      visible.hidden = false;
-      visible.src = photo.url;
-      visible.alt = photo.caption || 'Featured matchup photo';
-      visible.classList.toggle('portrait', candidate.naturalHeight > candidate.naturalWidth);
-      byId('feature-credit').textContent = photo.credit || '';
-      photoIndex = index;
-    };
-    candidate.onerror = () => { clearTimeout(timeout); tryNext(); };
-    candidate.src = photo.url;
+function matchHeadline(code, teams) {
+  const pair = teams.map(t => t.name.toLowerCase()).join(' / ');
+  if (pair.includes('arsenal') && pair.includes('chelsea')) return 'London Derby';
+  if (pair.includes('knicks') && pair.includes('celtics')) return 'East Coast Rivals';
+  if (pair.includes('eagles') && pair.includes('giants')) return 'Division Showdown';
+  return {soccer:'Matchday Preview',nba:'On the Hardwood',nfl:'On the Gridiron'}[code];
+}
+function matchFace(team) {
+  const face = element('div',team.short,'match-face');
+  const images = [...team.images];
+  if (team.logo) images.push({url:team.logo,kind:'logo',name:team.name});
+  const img = document.createElement('img');
+  function next() {
+    const photo = images.shift();
+    if (!photo) {face.replaceChildren(team.short);return;}
+    img.dataset.kind = photo.kind;
+    img.alt = photo.kind === 'logo' ? team.name + ' crest' : photo.name + ' · ' + team.name;
+    img.src = photo.url;
   }
-  tryNext();
+  img.onerror = next;
+  face.replaceChildren(img);
+  next();
+  return face;
 }
-function setMatchPhotos(photos) {
-  const seen = new Set();
-  const matches = photos.filter(photo => {
-    if (!photo?.url?.startsWith('https://') || seen.has(photo.url)) return false;
-    seen.add(photo.url);
-    return true;
-  });
-  if (!matches.length) return;
-  featurePhotos = [...matches, ...editionPhotos];
-  photoIndex = -1;
-  advanceFeaturePhoto();
+function displayMatch(panel, game) {
+  const pair = element('div',undefined,'match-pair');
+  pair.append(...game.teams.map(matchFace));
+  const caption = element('div',undefined,'match-caption');
+  const time = new Date(game.date);
+  const options = {weekday:'short',month:'short',day:'numeric',timeZone:'America/New_York'};
+  if (game.timeKnown) Object.assign(options,{hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+  caption.append(element('div',game.teams.map(t=>t.name).join(' vs '),'match-kicker'),
+    element(panel.dataset.edition==='soccer'?'h1':'h2',matchHeadline(panel.dataset.edition,game.teams),'match-title'),
+    element('time',game.league+' · '+time.toLocaleString('en-US',options),'match-time'));
+  panel.replaceChildren(pair,caption);
 }
-function startFeatureGallery() {
-  const first = byId('feature-photo');
-  first.onerror = advanceFeaturePhoto;
-  if (first.complete && !first.naturalWidth) advanceFeaturePhoto();
-  const toggle = byId('photo-toggle');
-  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function updateLabel() { toggle.textContent = paused ? 'Play photos' : 'Pause photos'; }
-  updateLabel();
-  toggle.onclick = () => { paused = !paused; updateLabel(); };
-  byId('photo-next').onclick = advanceFeaturePhoto;
-  setInterval(() => {
-    if (!paused && !document.hidden && !byId('front').hidden) advanceFeaturePhoto();
-  }, 8000);
-}
-
-async function loadFeature() {
-  const lead=document.querySelector('.lead');
-  const copy=lead.querySelector('.leadcopy');
-  try {
-    const response=await fetch('/api/featured');
-    if (!response.ok) throw new Error();
-    const {game}=await response.json();
-    if (!game) return;
-    const date=new Date(game.date);
-    const fmt={timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric'};
-    if(game.timeKnown) Object.assign(fmt,{hour:'numeric',minute:'2-digit',timeZoneName:'short'});
-    copy.replaceChildren(element('small',game.league+' · Featured match'),element('h1',game.teams.map(t=>t.name).join(' vs ')),
-      element('em',date.toLocaleString('en-US',fmt)+(game.timeKnown?'':' · Time TBA')));
-    const logos=element('div',undefined,'feature-teams');
-    for (const team of game.teams) logos.append(side(team.name,team.logo));
-    copy.append(logos);
-    setMatchPhotos(game.photos?.length ? game.photos : [game.photo]);
-  } catch {
-    // Keep the photo edition visible while the fixture feed is unavailable.
+function startMatchEdition() {
+  for (const panel of document.querySelectorAll('[data-edition]')) {
+    const section = panel.dataset.edition;
+    let current, timer, busy = false;
+    function message(text) {
+      const status = element('div',undefined,'edition-status');
+      status.append(element('b',section==='soccer'?'Soccer':section.toUpperCase()),element('span',text));
+      panel.replaceChildren(status);
+    }
+    async function refresh() {
+      if (busy) return;
+      clearTimeout(timer);
+      busy = true;
+      if (current && Date.parse(current.date)<=Date.now()) {current=null;message('Finding the next matchup…');}
+      try {
+        const response = await fetch('/api/matchups?sport='+section);
+        if (!response.ok) throw new Error();
+        const {game} = await response.json();
+        if (game && Date.parse(game.date)>Date.now()) {
+          if (JSON.stringify(current)!==JSON.stringify(game)) displayMatch(panel,game);
+          current=game;
+        } else {current=null;message('Awaiting the next scheduled matchup');}
+      } catch {if (!current) message('Schedule unavailable · retrying shortly');}
+      finally {
+        busy=false;
+        const delay=current ? Math.min(120000,Date.parse(current.date)-Date.now()) : 60000;
+        timer=setTimeout(refresh,Math.max(500,delay));
+      }
+    }
+    document.addEventListener('visibilitychange',()=>{if (!document.hidden) refresh();});
+    refresh();
   }
 }
 document.addEventListener('DOMContentLoaded',scheduleInit);
-
-async function loadDaily(panel) {
-  const day=easternToday();
-  const code=panel.dataset.daily;
-  const details=panel.querySelector('.card-copy');
-  const message=details.querySelector('p');
-  try {
-    const response=await fetch('/api/schedule?'+new URLSearchParams({league:code,date:day}));
-    if (!response.ok) throw new Error();
-    const {games}=await response.json();
-    if (games.length) message.textContent='Today';
-    else message.remove();
-    for (const game of games.slice(0,1)) {
-      const item=element('div',undefined,'daily-game');
-      item.append(side(game.home,game.homeLogo));
-      if (game.away) item.append(side(game.away,game.awayLogo));
-      item.append(element('em',[game.score==='vs'?'':game.score,game.status].filter(Boolean).join(' · ')));
-      details.append(item);
-    }
-  } catch {message.textContent='Schedule feed unavailable.';}
-  const sport=leagueRows.find(row=>row.code===code).sport;
-  const link=element('button','View '+sport+' schedule ›');
-  link.onclick=()=>openSchedule(sport);
-  details.append(link);
-}

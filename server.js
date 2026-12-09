@@ -14,6 +14,7 @@ const easternTime = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York'
 const featured = require('./featured');
 const scoreboard = require('./scoreboard');
 const {listings,addImported}=require('./season');
+app.get('/api/matchups',require('./matchups'));
 app.get('/api/featured', async (req,res) => {
   try { res.json({game:await featured(easternDay.format(new Date()))}); }
   catch { res.status(502).json({error:'Featured fixture unavailable.'}); }
