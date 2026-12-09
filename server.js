@@ -156,6 +156,7 @@ app.get(['/api/soccer','/api/schedule'], async (req, res) => {
     res.status(502).json({error:'The schedule feed is unavailable. Please retry.'});
   }
 });
+app.get('/api/news',require('./news'));
 app.get('/api/standings',require('./standings'));
 module.exports = app;
 if (require.main === module) app.listen(process.env.PORT || 3000);

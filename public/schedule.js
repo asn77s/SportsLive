@@ -22,6 +22,7 @@ function scheduleInit() {
   };
   if (standingsOpen) return;
   for (const panel of document.querySelectorAll('[data-daily]')) loadDaily(panel);
+  startFeatureGallery();
   loadFeature();
 }
 function side(name,logo) {
@@ -97,6 +98,74 @@ async function loadSchedule(date, version) {
     if (version===revision) paintSchedule();
   }));
 }
+const editionPhotos = [
+  ['soccer', 'A soccer player kicks the ball in a stadium'],
+  ['basketball', 'A basketball player drives toward the basket'],
+  ['football', 'Football players line up at the line of scrimmage']
+].map(([sport, caption]) => ({
+  url: '/photos/' + sport + '.jpg', caption,
+  credit: sport[0].toUpperCase() + sport.slice(1) + ' · SportsLive illustration'
+}));
+let featurePhotos = editionPhotos.slice();
+let photoIndex = 0;
+let photoRequest = 0;
+
+function advanceFeaturePhoto() {
+  const request = ++photoRequest;
+  const visible = byId('feature-photo');
+  const choices = featurePhotos.slice();
+  let index = photoIndex;
+  let attempts = 0;
+  function tryNext() {
+    if (request !== photoRequest || attempts >= choices.length) return;
+    index = (index + 1) % choices.length;
+    attempts++;
+    const photo = choices[index];
+    const candidate = new Image();
+    const timeout = setTimeout(() => { candidate.onload = candidate.onerror = null; tryNext(); }, 3500);
+    candidate.onload = () => {
+      clearTimeout(timeout);
+      if (request !== photoRequest) return;
+      if (candidate.naturalWidth < 450) { tryNext(); return; }
+      visible.hidden = false;
+      visible.src = photo.url;
+      visible.alt = photo.caption || 'Featured matchup photo';
+      visible.classList.toggle('portrait', candidate.naturalHeight > candidate.naturalWidth);
+      byId('feature-credit').textContent = photo.credit || '';
+      photoIndex = index;
+    };
+    candidate.onerror = () => { clearTimeout(timeout); tryNext(); };
+    candidate.src = photo.url;
+  }
+  tryNext();
+}
+function setMatchPhotos(photos) {
+  const seen = new Set();
+  const matches = photos.filter(photo => {
+    if (!photo?.url?.startsWith('https://') || seen.has(photo.url)) return false;
+    seen.add(photo.url);
+    return true;
+  });
+  if (!matches.length) return;
+  featurePhotos = [...matches, ...editionPhotos];
+  photoIndex = -1;
+  advanceFeaturePhoto();
+}
+function startFeatureGallery() {
+  const first = byId('feature-photo');
+  first.onerror = () => { first.hidden = true; };
+  if (first.complete && !first.naturalWidth) first.hidden = true;
+  const toggle = byId('photo-toggle');
+  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function updateLabel() { toggle.textContent = paused ? 'Play photos' : 'Pause photos'; }
+  updateLabel();
+  toggle.onclick = () => { paused = !paused; updateLabel(); };
+  byId('photo-next').onclick = advanceFeaturePhoto;
+  setInterval(() => {
+    if (!paused && !document.hidden && !byId('front').hidden) advanceFeaturePhoto();
+  }, 8000);
+}
+
 async function loadFeature() {
   const lead=document.querySelector('.lead');
   const copy=lead.querySelector('.leadcopy');
@@ -104,7 +173,7 @@ async function loadFeature() {
     const response=await fetch('/api/featured');
     if (!response.ok) throw new Error();
     const {game}=await response.json();
-    if (!game) {copy.replaceChildren(element('h1','Upcoming matches'),element('p','No featured fixture listed yet.'));return;}
+    if (!game) return;
     const date=new Date(game.date);
     const fmt={timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric'};
     if(game.timeKnown) Object.assign(fmt,{hour:'numeric',minute:'2-digit',timeZoneName:'short'});
@@ -113,24 +182,9 @@ async function loadFeature() {
     const logos=element('div',undefined,'feature-teams');
     for (const team of game.teams) logos.append(side(team.name,team.logo));
     copy.append(logos);
-    if (game.photo) {
-      const img=element('img'); const choices=game.photos || [game.photo];
-      const credit=element('small',game.photo.credit,'photo-credit');
-      const showNext=()=>{
-        const photo=choices.shift();
-        if (!photo) {img.remove();credit.remove();return;}
-        img.alt=photo.caption;
-        img.classList.toggle('portrait',!!photo.portrait);
-        credit.textContent=photo.credit;
-        img.src=photo.url;
-      };
-      img.onerror=showNext;
-      showNext();
-      lead.prepend(img); lead.append(credit);
-    }
+    setMatchPhotos(game.photos?.length ? game.photos : [game.photo]);
   } catch {
-    const retry=element('button','Retry'); retry.onclick=loadFeature;
-    copy.replaceChildren(element('h1','Upcoming matches'),element('p','Featured fixture unavailable.'),retry);
+    // Keep the illustrated edition visible while the fixture feed is unavailable.
   }
 }
 document.addEventListener('DOMContentLoaded',scheduleInit);
@@ -138,23 +192,24 @@ document.addEventListener('DOMContentLoaded',scheduleInit);
 async function loadDaily(panel) {
   const day=easternToday();
   const code=panel.dataset.daily;
-  const message=panel.querySelector('p');
+  const details=panel.querySelector('.card-copy');
+  const message=details.querySelector('p');
   try {
     const response=await fetch('/api/schedule?'+new URLSearchParams({league:code,date:day}));
     if (!response.ok) throw new Error();
     const {games}=await response.json();
     if (games.length) message.textContent='Today';
     else message.remove();
-    for (const game of games.slice(0,2)) {
+    for (const game of games.slice(0,1)) {
       const item=element('div',undefined,'daily-game');
       item.append(side(game.home,game.homeLogo));
       if (game.away) item.append(side(game.away,game.awayLogo));
       item.append(element('em',[game.score==='vs'?'':game.score,game.status].filter(Boolean).join(' · ')));
-      panel.append(item);
+      details.append(item);
     }
   } catch {message.textContent='Schedule feed unavailable.';}
   const sport=leagueRows.find(row=>row.code===code).sport;
   const link=element('button','View '+sport+' schedule ›');
   link.onclick=()=>openSchedule(sport);
-  panel.append(link);
+  details.append(link);
 }

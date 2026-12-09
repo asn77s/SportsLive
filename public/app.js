@@ -4,11 +4,12 @@ const linkedDay = new URLSearchParams(location.search).get('date');
 const parsedDay = new Date(linkedDay+'T12:00:00Z');
 let selected = /^\d{4}-\d{2}-\d{2}$/.test(linkedDay) && Number.isFinite(+parsedDay) &&
   parsedDay.toISOString().slice(0,10)===linkedDay ? linkedDay : today;
-let newsType = '';
+const newsParam = new URLSearchParams(location.search).get('news');
+let newsType = Object.keys(sports).find(name => name.toLowerCase() === newsParam) || '';
 const requestedSchedule = new URLSearchParams(location.search).get('schedule');
 const initialSport = Object.keys(sports).find(name=>name.toLowerCase()===requestedSchedule);
 let standingsOpen = new URLSearchParams(location.search).has('leagues');
-let frontPage = !standingsOpen && !initialSport && requestedSchedule!=='all';
+let frontPage = !newsType && !standingsOpen && !initialSport && requestedSchedule!=='all';
 if (initialSport) scheduleScope=initialSport;
 
 let revision = 0;
@@ -45,8 +46,8 @@ function render() {
   }
   byId('schedule').hidden = !scheduleOpen;
   document.body.classList.toggle('scores-view',scheduleOpen);
-  document.querySelector('.days').hidden = !newsType;
-  byId('dateline').hidden = !newsType;
+  document.querySelector('.days').hidden = true;
+  byId('dateline').hidden = true;
   if (frontPage || standingsOpen) {
     byId('board').hidden = true;
     byId('press').hidden = true;
@@ -60,34 +61,50 @@ function render() {
   if (newsType) { showNews(); return; }
   loadSchedule(selected,revision);
 }
-function updateTeams() {
-  const sport = byId('sport').value;
-  byId('entity').textContent = ['UFC','Boxing'].includes(sport) ? 'Fighter' : 'Team';
-  const names = sports[sport].flatMap(row => row.slice(2,4));
-  byId('team').replaceChildren(...names.map(option));
-}
-function showNews() {
-  const name = byId('team').value;
-  byId('headline').textContent = name+' · '+newsType;
-  const article = byId('story');
-  article.replaceChildren(element('small','DEMO STORIES','tag'));
-  if (selected !== today || newsType === 'Transfer News' && byId('sport').value !== 'Soccer') {
-    article.append(element('p','No sample stories for this selection.')); return;
+async function showNews() {
+  const sport = newsType;
+  const request = revision;
+  const story = byId('story');
+  byId('headline').textContent = sport + ' news';
+  byId('sport').value = sport;
+  story.replaceChildren(element('p','Loading headlines…'));
+  try {
+    const response = await fetch('/api/news?sport=' + encodeURIComponent(sport));
+    if (!response.ok) throw new Error();
+    const {articles} = await response.json();
+    if (request !== revision) return;
+    const pic = {Soccer:'duel', Basketball:'dunk', Football:'rush', UFC:'mma', Boxing:'boxing'}[sport];
+    const rows = articles.map(article => {
+      const link = element('a',undefined,'news-item');
+      link.href = article.url;
+      const visual = element('span',undefined,'news-photo paper-' + pic);
+      if (article.image) {
+        const img = element('img');
+        img.alt = ''; img.loading = 'lazy'; img.onerror = () => img.remove(); img.src = article.image;
+        visual.append(img);
+      }
+      const title = element('div');
+      title.append(element('small',article.source),element('h2',article.title));
+      link.append(visual,title);
+      return link;
+    });
+    story.replaceChildren(...rows);
+  } catch {
+    if (request !== revision) return;
+    const retry = element('button','Retry headlines');
+    retry.onclick = showNews;
+    story.replaceChildren(element('p','The news feed is temporarily unavailable.'),retry);
   }
-  const title = newsType === 'Transfer News' ? name+' summer transfer watch' : 'Inside training with '+name;
-  article.append(element('h2',title),element('p','Sample headline for this edition of Matchday Press.'));
 }
 byId('sport').append(...Object.keys(sports).map(option));
-updateTeams();
-byId('sport').onchange = () => { updateTeams(); showNews(); };
-byId('team').onchange = showNews;
+byId('sport').onchange = () => { location.href = '/?news=' + byId('sport').value.toLowerCase(); };
 function openSchedule(scope) {
   standingsOpen=false;
   scheduleScope=scope;
   frontPage=false; newsType=''; byId('menu').open=false; render();
 }
 
-document.querySelectorAll('[data-news]').forEach(b => b.onclick = () => { standingsOpen=false; frontPage=false; newsType=b.dataset.news; byId('menu').open=false; render(); });
+
 
 document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { selected=moveDay(selected,Number(b.dataset.step)); render(); });
 byId('date').onchange = event => { if (event.target.value) selected=event.target.value; render(); };
