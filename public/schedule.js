@@ -99,13 +99,22 @@ async function loadSchedule(date, version) {
   }));
 }
 const editionPhotos = [
-  ['soccer', 'A soccer player kicks the ball in a stadium'],
-  ['basketball', 'A basketball player drives toward the basket'],
-  ['football', 'Football players line up at the line of scrimmage']
-].map(([sport, caption]) => ({
-  url: '/photos/' + sport + '.jpg', caption,
-  credit: sport[0].toUpperCase() + sport.slice(1) + ' · SportsLive illustration'
-}));
+  {
+    "url": "https://images.pexels.com/photos/29357732/pexels-photo-29357732.jpeg?auto=compress&cs=tinysrgb&w=1800&q=85",
+    "caption": "Soccer players contest the ball",
+    "credit": "Davide Gargiulo / Pexels"
+  },
+  {
+    "url": "https://images.pexels.com/photos/16545264/pexels-photo-16545264.jpeg?auto=compress&cs=tinysrgb&w=1800&q=85",
+    "caption": "Football players tackle on the field",
+    "credit": "Saulo Leite / Pexels"
+  },
+  {
+    "url": "https://images.pexels.com/photos/28238758/pexels-photo-28238758.jpeg?auto=compress&cs=tinysrgb&w=1800&q=85",
+    "caption": "Boxers compete in the ring",
+    "credit": "Franco Monsalvo / Pexels"
+  }
+];
 let featurePhotos = editionPhotos.slice();
 let photoIndex = 0;
 let photoRequest = 0;
@@ -126,7 +135,7 @@ function advanceFeaturePhoto() {
     candidate.onload = () => {
       clearTimeout(timeout);
       if (request !== photoRequest) return;
-      if (candidate.naturalWidth < 450) { tryNext(); return; }
+      if (candidate.naturalWidth < 900 || candidate.naturalWidth < candidate.naturalHeight) { tryNext(); return; }
       visible.hidden = false;
       visible.src = photo.url;
       visible.alt = photo.caption || 'Featured matchup photo';
@@ -153,8 +162,8 @@ function setMatchPhotos(photos) {
 }
 function startFeatureGallery() {
   const first = byId('feature-photo');
-  first.onerror = () => { first.hidden = true; };
-  if (first.complete && !first.naturalWidth) first.hidden = true;
+  first.onerror = advanceFeaturePhoto;
+  if (first.complete && !first.naturalWidth) advanceFeaturePhoto();
   const toggle = byId('photo-toggle');
   let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function updateLabel() { toggle.textContent = paused ? 'Play photos' : 'Pause photos'; }
@@ -184,7 +193,7 @@ async function loadFeature() {
     copy.append(logos);
     setMatchPhotos(game.photos?.length ? game.photos : [game.photo]);
   } catch {
-    // Keep the illustrated edition visible while the fixture feed is unavailable.
+    // Keep the photo edition visible while the fixture feed is unavailable.
   }
 }
 document.addEventListener('DOMContentLoaded',scheduleInit);
