@@ -64,7 +64,8 @@ body:has(#front:not([hidden])) .edition {font:italic clamp(18px,2.3vw,35px) Geor
   overflow-wrap: anywhere;
 }
 #front .card-copy h2, #front .leadcopy h1, #front .card-copy button, #front .card-copy a {color:var(--wine)}
-#front .card-copy h2 {font-size:clamp(18px,2vw,34px)}
+#front .card-copy {container-type:inline-size}
+#front .card-copy h2 {font-size:clamp(14px,14cqi,34px);overflow-wrap:normal}
 #front .print-grid .lead > img, #front .panel-photo {
   grid-column: 2;
   grid-row: 1;
