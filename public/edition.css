@@ -28,7 +28,7 @@ body:has(#front:not([hidden])) .edition {color:var(--wine);font-weight:bold}
 .match-face {position:relative;flex:1;min-width:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 48% 36%,#888 0,#454545 49%,#282828 100%);color:white;font:bold 24px Georgia}
 .match-face + .match-face {border-left:3px double #eee6db}
 .match-face img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:grayscale(1) contrast(1.08)}
-.match-face img[data-kind=portrait] {object-fit:contain;object-position:center bottom}
+.match-face img[data-kind=portrait] {object-fit:cover;object-position:center 25%}
 .match-face img[data-kind=logo] {object-fit:contain;padding:15%}
 .match-pair {min-height:clamp(145px,12vw,220px)}
 .match-panel:first-child .match-pair {min-height:clamp(310px,30vw,530px)}
@@ -40,3 +40,9 @@ body:has(#front:not([hidden])) .edition {color:var(--wine);font-weight:bold}
 .match-time {font:italic 14px Georgia;color:#584338}
 .edition-status {margin:auto;padding:36px 10px;display:grid;gap:8px}
 @media(max-width:720px){.match-spread{grid-template-columns:1fr}.match-panel:first-child{grid-row:auto}.match-panel:first-child .match-pair{min-height:clamp(210px,64vw,370px)}.match-pair{min-height:clamp(165px,42vw,300px)}.mast{gap:8px}.mast .edition{display:none}.mast .sportlinks{gap:6px;flex-wrap:wrap}}
+
+@media(min-width:900px){
+  body:has(#front:not([hidden])) .mast {flex-wrap:nowrap;gap:clamp(8px,1vw,16px)}
+  body:has(#front:not([hidden])) .brand {font-size:clamp(50px,6.8vw,112px)}
+  body:has(#front:not([hidden])) .edition {white-space:nowrap;padding-inline:1.1vw;font-size:clamp(18px,2vw,32px)}
+}
