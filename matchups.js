@@ -32,7 +32,7 @@ async function teamPanel(path, team, eventKey) {
   for (const article of news?.articles || []) {
     for (const image of article.images || []) {
       const caption = normalize(image.caption || '');
-      const player = players.find(p => caption.startsWith(normalize(p.displayName) + ' '));
+      const player = players.find(p => caption.includes(normalize(p.displayName)));
       if (player && image.width >= 900 && image.height >= 450 && image.url?.startsWith('https://') && !actions.some(i => i.url === image.url)) {
         actions.push({url:image.url, name:player.displayName, kind:'action'});
       }
@@ -46,6 +46,31 @@ async function teamPanel(path, team, eventKey) {
   }
   return panel;
 }
+const rivalries = [
+  ['real madrid','barcelona'],['arsenal','tottenham'],['arsenal','chelsea'],['liverpool','manchester united'],['manchester city','manchester united'],['internazionale','ac milan'],['bayern','dortmund'],
+  ['celtics','lakers'],['celtics','knicks'],['knicks','pacers'],['lakers','warriors'],
+  ['packers','bears'],['steelers','ravens'],['eagles','cowboys'],['eagles','giants'],['chiefs','bills'],['patriots','jets'],['49ers','seahawks']
+];
+const prominent = /arsenal|liverpool|chelsea|manchester|real madrid|barcelona|bayern|dortmund|juventus|paris saint|milan|celtics|knicks|warriors|lakers|thunder|nuggets|cavaliers|chiefs|bills|eagles|cowboys|ravens|packers|49ers/i;
+function coverage(contest) {
+  const records = contest.competitors.map(c=>(c.records || []).find(r=>r.type==='total'||r.name==='overall')?.summary || '');
+  const form = records.map(s=>{
+    const [w,l] = s.split('-').map(Number);
+    return w+l>0 ? w/(w+l) : 0;
+  });
+  const broadcast = (contest.broadcasts || []).some(b=>b.market==='national' || (b.names || []).some(n=>/^(ABC|NBC|ESPN|TNT|Prime Video|Amazon Prime Video)$/i.test(n)));
+  return Math.min(...form)*3 + Number(broadcast)*2;
+}
+function weeklyPick(games) {
+  const now=Date.now();
+  const score=g=>{
+    const names=g.sides.map(t=>t.displayName.toLowerCase());
+    const rivalry=rivalries.some(([a,b])=>(names[0].includes(a)&&names[1].includes(b))||(names[0].includes(b)&&names[1].includes(a)));
+    return Number(rivalry)*10 + names.filter(n=>prominent.test(n)).length*2 + (g.coverage || 0);
+  };
+  return games.filter(g=>Date.parse(g.date)>now && Date.parse(g.date)<=now+7*86400000)
+    .sort((a,b)=>score(b)-score(a) || Date.parse(a.date)-Date.parse(b.date))[0];
+}
 async function nextTeamGame(path, section) {
   const data = await json(base + path + '/teams?limit=100');
   const teams = (data.sports?.[0]?.leagues?.[0]?.teams || []).map(row => row.team);
@@ -57,7 +82,7 @@ async function nextTeamGame(path, section) {
     id:[section,g.start,g.home,g.away].join('/'),path,date:g.start,timeKnown:true,league:section.toUpperCase(),
     sides:[resolve(g.home),resolve(g.away)]
   })).filter(g=>g.sides.every(Boolean));
-  if (!games.length) {
+  if (!weeklyPick(games)) {
     // Individual club schedules also cover games omitted from the league-wide scoreboard.
     const results = await Promise.allSettled(teams.map(async team => {
       const schedule = await json(base+path+'/teams/'+team.id+'/schedule');
@@ -66,17 +91,17 @@ async function nextTeamGame(path, section) {
         const status=(c?.status || e.status)?.type;
         if (!c || !status || status.state!=='pre' || /postpon|cancel|suspend/i.test(status.name+' '+status.detail) || !(Date.parse(e.date)>Date.now())) return [];
         const sides=c.competitors.map(side=>teams.find(t=>String(t.id)===String(side.team?.id)));
-        return sides.length===2 && sides.every(Boolean) ? [{id:e.id,path,date:e.date,timeKnown:c.timeValid!==false,league:section.toUpperCase(),sides}] : [];
+        return sides.length===2 && sides.every(Boolean) ? [{id:e.id,path,date:e.date,coverage:coverage(c),timeKnown:c.timeValid!==false,league:section.toUpperCase(),sides}] : [];
       });
     }));
     for (const result of results) if (result.status==='fulfilled') games.push(...result.value);
   }
-  return games.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];
+  return weeklyPick(games);
 }
 async function edition(section) {
   const now = Date.now();
   const stamp = t => new Date(t).toISOString().slice(0,10).replaceAll('-','');
-  const range = stamp(now-86400000) + '-' + stamp(now+21*86400000);
+  const range = stamp(now-86400000) + '-' + stamp(now+7*86400000);
   const boards = await Promise.allSettled(sections[section].map(async path => {
     const result = await scoreboard(path, path.split('/')[1], range);
     return result.events.flatMap(event => {
@@ -85,11 +110,11 @@ async function edition(section) {
       const date = contest?.date || event.date;
       const sides = (contest?.competitors || []).map(c => c.team).filter(t => t?.displayName && !/^(tbd|to be determined)$/i.test(t.displayName));
       if (status?.state !== 'pre' || /cancel|postpone|suspend/i.test(status.name+' '+status.shortDetail) || !(Date.parse(date)>Date.now()) || sides.length!==2) return [];
-      return [{path, date, timeKnown:contest.timeValid!==false, league:result.leagues?.[0]?.name || section.toUpperCase(), sides, id:String(event.id || [date,...sides.map(t=>t.displayName)].join('/'))}];
+      return [{path, date, coverage:coverage(contest), timeKnown:contest.timeValid!==false, league:result.leagues?.[0]?.name || section.toUpperCase(), sides, id:String(event.id || [date,...sides.map(t=>t.displayName)].join('/'))}];
     });
   }));
   if (section==='soccer' && boards.every(b => b.status==='rejected')) throw new Error('Schedule unavailable');
-  let game = boards.flatMap(b => b.status==='fulfilled'?b.value:[]).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];
+  let game = weeklyPick(boards.flatMap(b => b.status==='fulfilled'?b.value:[]));
   if (!game && section!=='soccer') game = await nextTeamGame(sections[section][0],section);
   if (!game) return null;
   const teams = await Promise.all(game.sides.map(t=>teamPanel(game.path,t,game.id)));
