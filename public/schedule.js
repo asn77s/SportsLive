@@ -120,9 +120,35 @@ function matchFace(team) {
   next();
   return face;
 }
+function matchCover(teams) {
+  const cover = element('div',undefined,'match-cover paper-duel');
+  const candidates = teams.flatMap(team => team.images.map(photo => ({team, photo})));
+  const photos = ['action','portrait'].flatMap(kind => candidates.filter(item => item.photo.kind === kind));
+  const img = document.createElement('img');
+  img.fetchPriority = 'high';
+  function nextPhoto() {
+    const item = photos.shift();
+    if (!item) {
+      img.remove();
+      return;
+    }
+    img.alt = item.photo.name + ' · ' + item.team.name;
+    img.dataset.kind = item.photo.kind;
+    img.src = item.photo.url;
+  }
+  img.onerror = nextPhoto;
+  cover.append(img);
+  nextPhoto();
+  return cover;
+}
 function displayMatch(panel, game) {
-  const pair = element('div',undefined,'match-pair');
-  pair.append(...game.teams.map(matchFace));
+  let visual;
+  if (panel.dataset.edition === 'soccer') {
+    visual = matchCover(game.teams);
+  } else {
+    visual = element('div',undefined,'match-pair');
+    visual.append(...game.teams.map(matchFace));
+  }
   const caption = element('div',undefined,'match-caption');
   const time = new Date(game.date);
   const options = {weekday:'short',month:'short',day:'numeric',timeZone:'America/New_York'};
@@ -130,7 +156,7 @@ function displayMatch(panel, game) {
   caption.append(element('div',game.teams.map(t=>t.name).join(' vs '),'match-kicker'),
     element(panel.dataset.edition==='soccer'?'h1':'h2',matchHeadline(panel.dataset.edition,game.teams),'match-title'),
     element('time',game.league+' · '+time.toLocaleString('en-US',options),'match-time'));
-  panel.replaceChildren(pair,caption);
+  panel.replaceChildren(visual,caption);
 }
 function startMatchEdition() {
   for (const panel of document.querySelectorAll('[data-edition]')) {
