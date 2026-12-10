@@ -22,3 +22,57 @@ function moveDay(date, offset) {
   return day.toISOString().slice(0,10);
 }
 if (typeof module !== 'undefined') module.exports = {sports, easternToday};
+
+const crestDirectories = new Map();
+const crestAliases = {manutd:'manchesterunited',mancity:'manchestercity',psg:'parissaintgermain',wolves:'wolverhamptonwanderers',nottmforest:'nottinghamforest',spurs:'tottenhamhotspur',inter:'internazionale',bayernmunchen:'bayernmunich'};
+function crestKey(name,league) {
+  const key = (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  return league==='nba' || league==='nfl' ? key : crestAliases[key] || key;
+}
+function leagueCrests(league) {
+  if (!crestDirectories.has(league)) {
+    const request = fetch('/api/team-crests?'+new URLSearchParams({league})).then(async response=>{
+      if (!response.ok) throw new Error();
+      const teams = await response.json();
+      const index = new Map();
+      for (const team of teams) for (const name of team.names) {
+        const key = crestKey(name,league);
+        if (key) index.set(key,index.has(key) && index.get(key)!==team ? null : team);
+      }
+      return index;
+    }).catch(()=>{crestDirectories.delete(league);return new Map();});
+    crestDirectories.set(league,request);
+  }
+  return crestDirectories.get(league);
+}
+function teamLabel(name,logo,league) {
+  const label=document.createElement('span');
+  label.className='team-name';
+  label.textContent=name || '';
+  if (!name || league==='ufc' || league==='boxing') return label;
+  const badge=document.createElement('span');
+  badge.className='team-badge';
+  badge.setAttribute('aria-hidden','true');
+  const words=name.trim().split(/\s+/);
+  badge.textContent=words.length>1 ? words.slice(0,3).map(w=>w[0]).join('').toUpperCase() : name.slice(0,3).toUpperCase();
+  label.prepend(badge);
+  const tried = new Set();
+  async function resolve(url) {
+    if (url?.startsWith('https://') && !tried.has(url)) {
+      tried.add(url);
+      const img=document.createElement('img');
+      img.alt='';
+      img.className='club-crest';
+      img.onload=()=>badge.replaceChildren(img);
+      img.onerror=()=>resolve();
+      img.src=url;
+      return;
+    }
+    if (!league || /^(tbd|to be determined)$/i.test(name)) return;
+    const directory=await leagueCrests(league);
+    const next=directory.get(crestKey(name,league))?.logos.find(src=>!tried.has(src));
+    if (next) resolve(next);
+  }
+  resolve(logo);
+  return label;
+}

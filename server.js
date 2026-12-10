@@ -14,6 +14,21 @@ const easternTime = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York'
 const featured = require('./featured');
 const scoreboard = require('./scoreboard');
 const {listings,addImported}=require('./season');
+app.get('/api/team-crests',async (req,res)=>{
+  const league=req.query.league;
+  if (!feeds.has(league) || league==='ufc') return res.status(400).json({error:'Unknown team league'});
+  try {
+    const response=await fetch('https://site.api.espn.com/apis/site/v2/sports/'+feeds.get(league)+'/teams?limit=500',{signal:AbortSignal.timeout(6000)});
+    if (!response.ok) throw new Error();
+    const data=await response.json();
+    const teams=(data.sports?.[0]?.leagues?.[0]?.teams || []).map(({team})=>({
+      names:[team.displayName,team.shortDisplayName,team.name,team.abbreviation,team.nickname].filter(Boolean),
+      logos:(team.logos || []).map(logo=>logo.href).filter(url=>url?.startsWith('https://'))
+    })).filter(team=>team.logos.length);
+    if (!teams.length) throw new Error();
+    res.set('Cache-Control','public, max-age=3600, s-maxage=86400').json(teams);
+  } catch {res.status(503).json({error:'Team directory unavailable'});}
+});
 app.get('/api/matchups',require('./matchups'));
 app.get('/api/featured', async (req,res) => {
   try { res.json({game:await featured(easternDay.format(new Date()))}); }

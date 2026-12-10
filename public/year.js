@@ -21,23 +21,14 @@ function dayLink(date,sport) {
   link.href='/?'+new URLSearchParams({schedule:sport.toLowerCase(),date});
   return link;
 }
-function teamLabel(name,logo) {
-  const span=node('span',name);
-  if (logo?.startsWith('https://')) {
-    const image=document.createElement('img');
-    image.alt='';image.loading='lazy';image.src=logo;image.className='club-crest';
-    image.onerror=()=>image.remove();span.prepend(image);
-  }
-  return span;
-}
-function showGames(panel,games,sport) {
+function showGames(panel,games,sport,league) {
   if (!games.length) {panel.append(node('p','No fixtures listed for this month yet.'));return;}
   for (const game of games.sort((a,b)=>a.date.localeCompare(b.date))) {
     const row=document.createElement('div');
     row.className='fixture-day';
     const teams=node('span','');
-    teams.append(teamLabel(game.home,game.homeLogo));
-    if (game.away) teams.append(' vs ',teamLabel(game.away,game.awayLogo));
+    teams.append(teamLabel(game.home,game.homeLogo,league));
+    if (game.away) teams.append(' vs ',teamLabel(game.away,game.awayLogo,league));
     row.append(dayLink(game.date,sport),teams,node('small',game.status));
     panel.append(row);
   }
@@ -51,7 +42,7 @@ async function load(panel,sport,league,period,request) {
     const {games}=await r.json();
     if (version!==request) return;
     msg.remove();
-    showGames(panel,games,sport);
+    showGames(panel,games,sport,league);
   } catch {
     if (version!==request) return;
     msg.textContent='Monthly feed unavailable. Choose a date to check daily listings.';

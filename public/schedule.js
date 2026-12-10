@@ -22,22 +22,13 @@ function scheduleInit() {
   };
   if (frontPage) startMatchEdition();
 }
-function side(name,logo) {
-  const node = element('span',name,'team-name');
-  if (logo && logo.startsWith('https://')) {
-    const img = document.createElement('img');
-    img.src=logo; img.alt=''; img.loading='lazy'; img.onerror=()=>img.remove();
-    node.prepend(img);
-  }
-  return node;
-}
-function fixtureRow(game) {
+function fixtureRow(game,league) {
   const row=element('div',undefined,'fixture');
   const center=element('span',undefined,'fixture-score');
   if (game.state==='in') center.classList.add('in-play');
   if (game.score && game.score!=='vs') center.append(element('strong',game.score));
   center.append(element('small',game.status));
-  row.append(side(game.home,game.homeLogo),center,side(game.away,game.awayLogo));
+  row.append(teamLabel(game.home,game.homeLogo,league),center,teamLabel(game.away,game.awayLogo,league));
   if (game.broadcasts?.length) row.append(element('small',game.broadcasts.join(' · '),'channel'));
   return row;
 }
@@ -63,9 +54,9 @@ function paintSchedule() {
       card.append(element('p','Schedule feed unavailable.'),retry);
     } else if (!record.games) card.append(element('p','Loading…'));
     else if (active('by-time') && games.length) {
-      timed.push(...games.map(game=>({game,name:record.name})));
+      timed.push(...games.map(game=>({game,name:record.name,league:record.code})));
       continue;
-    } else if (games.length) card.append(...games.map(fixtureRow));
+    } else if (games.length) card.append(...games.map(game=>fixtureRow(game,record.code)));
     else if (search || active('live-only') || active('on-tv')) continue;
     else card.open=false;
     if (record.note && games.length) card.append(element('p',record.note));
@@ -74,7 +65,7 @@ function paintSchedule() {
   if (timed.length) {
     const list=element('section',undefined,'league-card');
     timed.sort((a,b)=>(a.game.start || 'z').localeCompare(b.game.start || 'z'));
-    for (const {game,name} of timed) list.append(element('h3',name),fixtureRow(game));
+    for (const {game,name,league} of timed) list.append(element('h3',name),fixtureRow(game,league));
     target.prepend(list);
   }
   if (!target.childElementCount) target.append(element('p','No listed games match this selection.'));
@@ -111,8 +102,8 @@ const archivePhotos = {
     source:'https://www.nba.com/nuggets/photos/gallery-warriors-at-nuggets-10-26-26'
   },
   'Buffalo Bills|Green Bay Packers': {
-    url:'https://static.clubs.nfl.com/image/private/t_new_photo_album_2x/f_auto/packers/wks8gpvj1qvmfoz5mzfm.jpg',
-    alt:'Green Bay and Buffalo at Highmark Stadium in 2022.',
+    url:'https://static.clubs.nfl.com/image/private/t_new_photo_album_2x/f_auto/packers/m34ydzrjpkoepldng4fa.jpg',
+    alt:'Two Packers defenders chase a Buffalo ball carrier at Highmark Stadium in 2022.',
     credit:'Oct 2022 · Evan Siegle/Green Bay Packers',
     source:'https://www.packers.com/photos/game-photos-packers-vs-bills-week-8'
   }
