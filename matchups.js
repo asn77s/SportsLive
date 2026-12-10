@@ -34,25 +34,34 @@ async function teamPanel(path, team, eventKey, opponent) {
     const words = ' '+caption.replace(/[^a-z0-9]+/g,' ')+' ';
     return aliases(side).some(name => words.includes(' '+normalize(name).replace(/[^a-z0-9]+/g,' ').trim()+' '));
   }
-  let meeting;
+  const meetings = [];
+  function photoScore(image, caption) {
+    const decisive = /tackl|dunk|shoot|shot|block|save|header|intercept|touchdown|rebound|layup|div(e|ing)|challeng|contests? the ball/.test(caption);
+    const active = /defend|dribbl|pass|driv|battl|guard|attack|scrambl|celebrat/.test(caption);
+    const ratio = image.width / image.height;
+    const fit = Math.min(ratio / (16/9),(16/9) / ratio);
+    return 5*Number(decisive) + 2*Number(active) + 2*fit + Math.min(image.width/1800,1);
+  }
   for (const article of news?.articles || []) {
     for (const image of article.images || []) {
       const caption = normalize(image.caption || '');
-      if (!meeting && image.width >= 900 && image.height >= 450 && image.url?.startsWith('https://') &&
+      if (image.width >= 900 && image.height >= 450 && image.url?.startsWith('https://') &&
           mentions(caption,team) && mentions(caption,opponent) &&
           /against|defend|tackle|guard|challenge|battl|shoot|block|driv|contest/.test(caption) &&
           !/preview|montage|collage|illustration|composite|warm.?up/.test(caption)) {
-        meeting = {url:image.url,caption:image.caption,kind:'meeting'};
+        meetings.push({url:image.url,caption:image.caption,kind:'meeting',rank:photoScore(image,caption)});
       }
       const player = players.find(p => caption.includes(normalize(p.displayName)));
       if (player && image.width >= 900 && image.height >= 450 && image.url?.startsWith('https://') && !actions.some(i => i.url === image.url)) {
-        actions.push({url:image.url, name:player.displayName, kind:'action'});
+        actions.push({url:image.url, name:player.displayName, kind:'action',rank:photoScore(image,caption)});
       }
     }
   }
   const seed = hash(eventKey + ':' + team.id);
-  if (meeting) panel.images.push(meeting);
-  if (actions.length) panel.images.push(actions[seed % actions.length]);
+  for (const choices of [meetings,actions]) {
+    choices.sort((a,b)=>b.rank-a.rank);
+    panel.images.push(...choices.slice(0,2));
+  }
   if (portraits.length) {
     const player = portraits[seed % portraits.length];
     panel.images.push({url:player.headshot.href, name:player.displayName, kind:'portrait'});
@@ -81,8 +90,8 @@ function weeklyPick(games) {
     const rivalry=rivalries.some(([a,b])=>(names[0].includes(a)&&names[1].includes(b))||(names[0].includes(b)&&names[1].includes(a)));
     return Number(rivalry)*10 + names.filter(n=>prominent.test(n)).length*2 + (g.coverage || 0);
   };
-  return games.filter(g=>Date.parse(g.date)>now && Date.parse(g.date)<=now+7*86400000)
-    .sort((a,b)=>score(b)-score(a) || Date.parse(a.date)-Date.parse(b.date))[0];
+  return games.filter(g=>g.state==='in' || (Date.parse(g.date)>now && Date.parse(g.date)<=now+7*86400000))
+    .sort((a,b)=>score(b)-score(a) || Number(b.state==='in')-Number(a.state==='in') || Date.parse(a.date)-Date.parse(b.date))[0];
 }
 async function nextTeamGame(path, section) {
   const data = await json(base + path + '/teams?limit=100');
@@ -111,7 +120,7 @@ async function nextTeamGame(path, section) {
   }
   return weeklyPick(games);
 }
-async function edition(section) {
+async function fixtures(section) {
   const now = Date.now();
   const stamp = t => new Date(t).toISOString().slice(0,10).replaceAll('-','');
   const range = stamp(now-86400000) + '-' + stamp(now+7*86400000);
@@ -122,16 +131,30 @@ async function edition(section) {
       const status = (contest?.status || event.status)?.type;
       const date = contest?.date || event.date;
       const sides = (contest?.competitors || []).map(c => c.team).filter(t => t?.displayName && !/^(tbd|to be determined)$/i.test(t.displayName));
-      if (status?.state !== 'pre' || /cancel|postpone|suspend/i.test(status.name+' '+status.shortDetail) || !(Date.parse(date)>Date.now()) || sides.length!==2) return [];
-      return [{path, date, coverage:coverage(contest), timeKnown:contest.timeValid!==false, league:result.leagues?.[0]?.name || section.toUpperCase(), sides, id:String(event.id || [date,...sides.map(t=>t.displayName)].join('/'))}];
+      if (!['pre','in'].includes(status?.state) || status.completed || /cancel|postpone|suspend|abandon/i.test(status.name+' '+status.shortDetail) || sides.length!==2) return [];
+      if (status.state==='pre' && Date.parse(date)<now-6*3600000) return [];
+      return [{path, date, state:status.state, coverage:coverage(contest), timeKnown:contest.timeValid!==false, league:result.leagues?.[0]?.name || section.toUpperCase(), sides, id:String(event.id || [date,...sides.map(t=>t.displayName)].join('/'))}];
     });
   }));
   if (section==='soccer' && boards.every(b => b.status==='rejected')) throw new Error('Schedule unavailable');
-  let game = weeklyPick(boards.flatMap(b => b.status==='fulfilled'?b.value:[]));
-  if (!game && section!=='soccer') game = await nextTeamGame(sections[section][0],section);
-  if (!game) return null;
-  const teams = await Promise.all(game.sides.map((team,i)=>teamPanel(game.path,team,game.id,game.sides[1-i])));
-  return {id:game.id, league:game.league, date:game.date, timeKnown:game.timeKnown, teams};
+  const games = boards.flatMap(b => b.status==='fulfilled' ? b.value : []);
+  if (!weeklyPick(games) && section!=='soccer') {
+    const backup = await nextTeamGame(sections[section][0],section);
+    if (backup) games.push(backup);
+  }
+  return {games, missing:sections[section].filter((path,i)=>boards[i].status==='rejected')};
+}
+
+// Cache the shared scoreboard separately from photos so live checks don't refetch rosters.
+const photos = new Map();
+function photosFor(game) {
+  const key = JSON.stringify([game.path,game.id,game.sides.map(team=>team.displayName)]);
+  const previous = photos.get(key);
+  if (previous && previous.until>Date.now()) return previous.result;
+  const result = Promise.all(game.sides.map((team,i)=>teamPanel(game.path,team,String(game.id),game.sides[1-i])));
+  if (photos.size>=32) photos.delete(photos.keys().next().value);
+  photos.set(key,{until:Date.now()+600000,result});
+  return result;
 }
 module.exports = async function matchups(req,res) {
   const section = req.query.sport;
@@ -139,13 +162,19 @@ module.exports = async function matchups(req,res) {
   try {
     let entry = cached.get(section);
     if (!entry || entry.until <= Date.now()) {
-      if (!pending.has(section)) pending.set(section,edition(section).then(game=>{
-        const value = {game, until:Math.min(Date.now()+120000,game ? Date.parse(game.date) : Infinity)};
+      if (!pending.has(section)) pending.set(section,fixtures(section).then(board=>{
+        const value = {...board,until:Date.now()+5000};
         cached.set(section,value);
         return value;
       }).finally(()=>pending.delete(section)));
       entry = await pending.get(section);
     }
-    res.set('Cache-Control','no-store').json({game:entry.game});
+    const {event,path} = req.query;
+    const pinned = entry.games.find(g=>g.path===path && String(g.id)===event);
+    if (!pinned && entry.missing.includes(path)) throw new Error('Featured scoreboard unavailable');
+    const pick = pinned || weeklyPick(entry.games);
+    const game = pick ? {id:String(pick.id),path:pick.path,state:pick.state || 'pre',league:pick.league,
+      date:pick.date,timeKnown:pick.timeKnown,teams:await photosFor(pick)} : null;
+    res.set('Cache-Control','no-store').json({game});
   } catch { res.status(503).json({error:'Schedule temporarily unavailable'}); }
 };

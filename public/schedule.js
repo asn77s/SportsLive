@@ -96,13 +96,6 @@ async function loadSchedule(date, version) {
   }));
 }
 
-function matchHeadline(code, teams) {
-  const pair = teams.map(t => t.name.toLowerCase()).join(' / ');
-  if (pair.includes('arsenal') && pair.includes('chelsea')) return 'London Derby';
-  if (pair.includes('knicks') && pair.includes('celtics')) return 'East Coast Rivals';
-  if (pair.includes('eagles') && pair.includes('giants')) return 'Division Showdown';
-  return {soccer:'Matchday Preview',nba:'On the Hardwood',nfl:'On the Gridiron'}[code];
-}
 const archivePhotos = {
   'Chelsea|Manchester City': {
     url:'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Chelsea_FC-34_%288837125228%29.jpg/1280px-Chelsea_FC-34_%288837125228%29.jpg',
@@ -134,7 +127,7 @@ function matchCover(teams, section) {
   const candidates = teams.flatMap(team => team.images.map(photo => ({
     ...photo, alt:photo.caption || photo.name+' · '+team.name
   })));
-  for (const kind of ['meeting','action','portrait']) photos.push(...candidates.filter(p => p.kind === kind));
+  for (const kind of ['meeting','action','portrait']) photos.push(...candidates.filter(p => p.kind === kind).sort((a,b)=>(b.rank || 0)-(a.rank || 0)));
   const img = document.createElement('img');
   img.fetchPriority = section === 'soccer' ? 'high' : 'auto';
   function nextPhoto() {
@@ -168,9 +161,9 @@ function displayMatch(panel, game) {
   const time = new Date(game.date);
   const options = {weekday:'short',month:'short',day:'numeric',timeZone:'America/New_York'};
   if (game.timeKnown) Object.assign(options,{hour:'numeric',minute:'2-digit',timeZoneName:'short'});
-  caption.append(element('div',game.teams.map(t=>t.name).join(' vs '),'match-kicker'),
-    element(panel.dataset.edition==='soccer'?'h1':'h2',matchHeadline(panel.dataset.edition,game.teams),'match-title'),
-    element('time',game.league+' · '+time.toLocaleString('en-US',options),'match-time'));
+  caption.append(element('div',game.state==='in' ? game.league+' · Live' : game.league,'match-kicker'),
+    element(panel.dataset.edition==='soccer'?'h1':'h2',game.teams.map(team=>team.short || team.name).join(' vs '),'match-title'),
+    element('time',time.toLocaleString('en-US',options),'match-time'));
   panel.replaceChildren(visual,caption);
 }
 function startMatchEdition() {
@@ -186,20 +179,25 @@ function startMatchEdition() {
       if (busy) return;
       clearTimeout(timer);
       busy = true;
-      if (current && Date.parse(current.date)<=Date.now()) {current=null;message('Finding the next matchup…');}
       try {
-        const response = await fetch('/api/matchups?sport='+section);
+        const query = new URLSearchParams({sport:section});
+        if (current?.path) {
+          query.set('path',current.path);
+          query.set('event',current.id);
+        }
+        const response = await fetch('/api/matchups?'+query,{cache:'no-store'});
         if (!response.ok) throw new Error();
         const {game} = await response.json();
-        if (game && Date.parse(game.date)>Date.now()) {
+        if (game) {
           if (JSON.stringify(current)!==JSON.stringify(game)) displayMatch(panel,game);
           current=game;
         } else {current=null;message('Awaiting the next scheduled matchup');}
       } catch {if (!current) message('Schedule unavailable · retrying shortly');}
       finally {
         busy=false;
-        const delay=current ? Math.min(120000,Date.parse(current.date)-Date.now()) : 60000;
-        timer=setTimeout(refresh,Math.max(500,delay));
+        const untilStart = current ? Date.parse(current.date)-Date.now() : 0;
+        const delay = current?.state==='in' || untilStart<=0 ? 10000 : Math.min(60000,Math.max(10000,untilStart));
+        timer=setTimeout(refresh,delay);
       }
     }
     document.addEventListener('visibilitychange',()=>{if (!document.hidden) refresh();});
