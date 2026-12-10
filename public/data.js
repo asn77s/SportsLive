@@ -24,7 +24,15 @@ function moveDay(date, offset) {
 if (typeof module !== 'undefined') module.exports = {sports, easternToday};
 
 const crestDirectories = new Map();
-const crestAliases = {manutd:'manchesterunited',mancity:'manchestercity',psg:'parissaintgermain',wolves:'wolverhamptonwanderers',nottmforest:'nottinghamforest',spurs:'tottenhamhotspur',inter:'internazionale',bayernmunchen:'bayernmunich'};
+const crestAliases = {manutd:'manchesterunited',mancity:'manchestercity',psg:'parissaintgermain',wolves:'wolverhamptonwanderers',nottmforest:'nottinghamforest',spurs:'tottenhamhotspur',inter:'internazionale',bayernmunchen:'bayernmunich',
+  fcbarcelona:'barcelona',atleticodemadrid:'atleticomadrid',deportivoalaves:'alaves',rcdespanyoldebarcelona:'espanyol',
+  rracingclub:'racingsantander',rcdeportivo:'deportivo',levanteud:'levante',villarrealcf:'villarreal',celta:'celtavigo',
+  caosasuna:'osasuna',elchecf:'elche',getafecf:'getafe',valenciacf:'valencia',sevillafc:'sevilla',malagacf:'malaga',
+  fcbayernmunchen:'bayernmunich',hamburgersv:'hamburgsv','1fckoln':'fccologne',sportclubfreiburg:'scfreiburg',
+  bayer04leverkusen:'bayerleverkusen','1fsvmainz05':'mainz',svwerderbremen:'werderbremen',fcschalke04:'schalke04',
+  toulousefc:'toulouse',losclille:'lille',rclens:'lens',havreathleticclub:'lehavreac',angerssco:'angers',lemansfc:'lemans',
+  rcstrasbourgalsace:'strasbourg',fclorient:'lorient',estactroyes:'troyes',olympiquelyonnais:'lyon',staderennaisfc:'staderennais',
+  stadebrestois29:'brest',olympiquedemarseille:'marseille',ogcnice:'nice'};
 function crestKey(name,league) {
   const key = (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
   return league==='nba' || league==='nfl' ? key : crestAliases[key] || key;
