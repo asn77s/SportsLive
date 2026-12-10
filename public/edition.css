@@ -73,3 +73,19 @@ body:has(#front:not([hidden])) .edition {color:var(--wine);font-weight:bold}
 #standings #tables table:only-of-type caption {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 #standings #tables td:last-child {font-weight:bold}
 @media(max-width:620px){#standing-competition{flex-basis:100%}#standings .filters label{min-width:0;flex:1 1 135px}#standings .filters :is(input,select){width:100%;min-width:0}}
+
+#standings .league-picker {display:flex;align-items:center;gap:8px;min-width:0}
+#standing-picker {position:relative;min-width:0;color:var(--ink)}
+#standing-picker summary,#standing-options {background:#fffaf0;border:1px solid var(--wine);border-radius:6px}
+#standing-picker summary {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 11px;min-height:42px;list-style:none;cursor:pointer}
+#standing-choice,#standing-options button {display:flex;align-items:center;gap:9px}
+#standing-picker img,#standing-picker .league-monogram {width:23px;height:23px;object-fit:contain;flex:none}
+#standing-picker summary::after {content:'';width:7px;height:7px;border:solid var(--wine);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 1px 0 0}
+#standing-picker[open] summary::after {transform:rotate(225deg);margin:4px 1px 0 0}
+#standing-options {position:absolute;z-index:5;top:calc(100% + 5px);left:0;min-width:100%;width:max-content;max-width:calc(100vw - 30px);max-height:min(50vh,390px);overflow:auto;box-shadow:0 5px 14px #36152624}
+#standing-options button {width:100%;text-align:left;padding:9px 12px;min-height:42px;color:var(--ink);background:transparent;border:0;border-radius:0;font:inherit}
+#standing-options button+button {border-top:1px solid var(--line)}
+#standing-options button[aria-pressed=true],#standing-options button:hover {background:#f3e9d7}
+#standing-options button[aria-pressed=true]::after {content:'✓';margin-left:auto;padding-left:9px;color:var(--wine);font-weight:bold}
+#standing-picker :is(button,summary):focus-visible {outline:2px solid var(--wine);outline-offset:-3px}
+@media(max-width:620px){#standings .league-picker{flex:1 1 175px}#standing-picker{flex:1}#standing-options{left:auto;right:0}}

@@ -16,7 +16,7 @@ module.exports=async function standings(req,res) {
       if(entries?.length) {
         const rows=entries.map((entry,index)=>{
           const stats=Object.fromEntries((entry.stats || []).map(s=>[s.name,s.displayValue ?? s.value]));
-          return {name:entry.team.displayName,logo:entry.team.logos?.[0]?.href,
+          return {name:entry.team.displayName,aliases:[entry.team.abbreviation,entry.team.shortDisplayName,entry.team.nickname,entry.team.name].filter(Boolean),logo:entry.team.logos?.[0]?.href,
             rank:Number(stats.rank || stats.playoffSeed) || index+1,
             wins:stats.wins,losses:stats.losses,ties:stats.ties,points:stats.points,
             played:stats.gamesPlayed,diff:stats.pointDifferential ?? stats.pointsDiff,pct:stats.winPercent};
