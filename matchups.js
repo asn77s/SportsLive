@@ -17,7 +17,7 @@ async function json(url) {
   if (!response.ok) throw new Error('Photo feed unavailable');
   return response.json();
 }
-async function teamPanel(path, team, eventKey) {
+async function teamPanel(path, team, eventKey, opponent) {
   const panel = {name:team.displayName, short:team.shortDisplayName || team.name || team.displayName, logo:team.logo, images:[]};
   if (!team.id || !/^\d+$/.test(String(team.id))) return panel;
   const [roster, news] = await Promise.all([
@@ -29,9 +29,21 @@ async function teamPanel(path, team, eventKey) {
   // Accept action shots only when the caption identifies a current roster member as its subject.
   const normalize = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const actions = [];
+  const aliases = side => [side.displayName,side.shortDisplayName,side.name].filter(n => n && n.length > 3);
+  function mentions(caption, side) {
+    const words = ' '+caption.replace(/[^a-z0-9]+/g,' ')+' ';
+    return aliases(side).some(name => words.includes(' '+normalize(name).replace(/[^a-z0-9]+/g,' ').trim()+' '));
+  }
+  let meeting;
   for (const article of news?.articles || []) {
     for (const image of article.images || []) {
       const caption = normalize(image.caption || '');
+      if (!meeting && image.width >= 900 && image.height >= 450 && image.url?.startsWith('https://') &&
+          mentions(caption,team) && mentions(caption,opponent) &&
+          /against|defend|tackle|guard|challenge|battl|shoot|block|driv|contest/.test(caption) &&
+          !/preview|montage|collage|illustration|composite|warm.?up/.test(caption)) {
+        meeting = {url:image.url,caption:image.caption,kind:'meeting'};
+      }
       const player = players.find(p => caption.includes(normalize(p.displayName)));
       if (player && image.width >= 900 && image.height >= 450 && image.url?.startsWith('https://') && !actions.some(i => i.url === image.url)) {
         actions.push({url:image.url, name:player.displayName, kind:'action'});
@@ -39,6 +51,7 @@ async function teamPanel(path, team, eventKey) {
     }
   }
   const seed = hash(eventKey + ':' + team.id);
+  if (meeting) panel.images.push(meeting);
   if (actions.length) panel.images.push(actions[seed % actions.length]);
   if (portraits.length) {
     const player = portraits[seed % portraits.length];
@@ -117,7 +130,7 @@ async function edition(section) {
   let game = weeklyPick(boards.flatMap(b => b.status==='fulfilled'?b.value:[]));
   if (!game && section!=='soccer') game = await nextTeamGame(sections[section][0],section);
   if (!game) return null;
-  const teams = await Promise.all(game.sides.map(t=>teamPanel(game.path,t,game.id)));
+  const teams = await Promise.all(game.sides.map((team,i)=>teamPanel(game.path,team,game.id,game.sides[1-i])));
   return {id:game.id, league:game.league, date:game.date, timeKnown:game.timeKnown, teams};
 }
 module.exports = async function matchups(req,res) {

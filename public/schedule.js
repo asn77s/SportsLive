@@ -103,52 +103,67 @@ function matchHeadline(code, teams) {
   if (pair.includes('eagles') && pair.includes('giants')) return 'Division Showdown';
   return {soccer:'Matchday Preview',nba:'On the Hardwood',nfl:'On the Gridiron'}[code];
 }
-function matchFace(team) {
-  const face = element('div',team.short,'match-face');
-  const images = [...team.images];
-  if (team.logo) images.push({url:team.logo,kind:'logo',name:team.name});
+const archivePhotos = {
+  'Chelsea|Manchester City': {
+    url:'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Chelsea_FC-34_%288837125228%29.jpg/1280px-Chelsea_FC-34_%288837125228%29.jpg',
+    alt:'Chelsea defend a Manchester City corner at Yankee Stadium.',
+    credit:'May 2013 · thearcticblues',
+    source:'https://commons.wikimedia.org/wiki/File:Chelsea_FC-34_(8837125228).jpg',
+    license:'https://creativecommons.org/licenses/by/2.0/'
+  },
+  'Denver Nuggets|Golden State Warriors': {
+    url:'https://cdn.nba.com/teams/uploads/sites/1610612743/2026/11/GettyImages-2302165740.jpg',
+    alt:'Denver’s Bryce Hopkins attempts a shot against Golden State’s Stephen Curry.',
+    credit:'Oct 2026 · Matthew Stockman/Getty Images',
+    source:'https://www.nba.com/nuggets/photos/gallery-warriors-at-nuggets-10-26-26'
+  },
+  'Buffalo Bills|Green Bay Packers': {
+    url:'https://static.clubs.nfl.com/image/private/t_new_photo_album_2x/f_auto/packers/wks8gpvj1qvmfoz5mzfm.jpg',
+    alt:'Green Bay and Buffalo at Highmark Stadium in 2022.',
+    credit:'Oct 2022 · Evan Siegle/Green Bay Packers',
+    source:'https://www.packers.com/photos/game-photos-packers-vs-bills-week-8'
+  }
+};
+function matchCover(teams, section) {
+  const fallback = {soccer:'paper-duel',nba:'paper-dunk',nfl:'paper-rush'}[section];
+  const figure = element('figure',undefined,'match-figure');
+  const frame = element('div',undefined,'match-cover '+fallback);
+  const credit = element('figcaption',undefined,'photo-credit');
+  const key = teams.map(team => team.name).sort().join('|');
+  const photos = [archivePhotos[key]].filter(Boolean);
+  const candidates = teams.flatMap(team => team.images.map(photo => ({
+    ...photo, alt:photo.caption || photo.name+' · '+team.name
+  })));
+  for (const kind of ['meeting','action','portrait']) photos.push(...candidates.filter(p => p.kind === kind));
   const img = document.createElement('img');
-  function next() {
-    const photo = images.shift();
-    if (!photo) {face.replaceChildren(team.short);return;}
-    img.dataset.kind = photo.kind;
-    img.alt = photo.kind === 'logo' ? team.name + ' crest' : photo.name + ' · ' + team.name;
+  img.fetchPriority = section === 'soccer' ? 'high' : 'auto';
+  function nextPhoto() {
+    credit.replaceChildren();
+    const photo = photos.shift();
+    if (!photo) {img.remove();return;}
+    img.alt = photo.alt;
+    img.dataset.kind = photo.kind || 'archive';
+    img.onload = () => {
+      if (!photo.credit) return;
+      const link = element('a','Archive · '+photo.credit);
+      link.href = photo.source;
+      credit.append(link);
+      if (photo.license) {
+        const license = element('a','CC BY 2.0 · monochrome');
+        license.href = photo.license;
+        credit.append(' · ',license);
+      }
+    };
     img.src = photo.url;
   }
-  img.onerror = next;
-  face.replaceChildren(img);
-  next();
-  return face;
-}
-function matchCover(teams) {
-  const cover = element('div',undefined,'match-cover paper-duel');
-  const candidates = teams.flatMap(team => team.images.map(photo => ({team, photo})));
-  const photos = ['action','portrait'].flatMap(kind => candidates.filter(item => item.photo.kind === kind));
-  const img = document.createElement('img');
-  img.fetchPriority = 'high';
-  function nextPhoto() {
-    const item = photos.shift();
-    if (!item) {
-      img.remove();
-      return;
-    }
-    img.alt = item.photo.name + ' · ' + item.team.name;
-    img.dataset.kind = item.photo.kind;
-    img.src = item.photo.url;
-  }
   img.onerror = nextPhoto;
-  cover.append(img);
+  frame.append(img);
+  figure.append(frame,credit);
   nextPhoto();
-  return cover;
+  return figure;
 }
 function displayMatch(panel, game) {
-  let visual;
-  if (panel.dataset.edition === 'soccer') {
-    visual = matchCover(game.teams);
-  } else {
-    visual = element('div',undefined,'match-pair');
-    visual.append(...game.teams.map(matchFace));
-  }
+  const visual = matchCover(game.teams,panel.dataset.edition);
   const caption = element('div',undefined,'match-caption');
   const time = new Date(game.date);
   const options = {weekday:'short',month:'short',day:'numeric',timeZone:'America/New_York'};
