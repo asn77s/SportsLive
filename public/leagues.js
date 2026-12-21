@@ -41,7 +41,12 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
   syncPicker();
   document.addEventListener('click',event=>{if (!picker.contains(event.target)) picker.open=false;});
-  picker.addEventListener('focusout',event=>{if (!picker.contains(event.relatedTarget)) picker.open=false;});
+  // Close only after focus has actually moved outside the picker. A focusout
+  // handler can close <details> before an option receives its click on touch
+  // browsers, leaving the original league selected.
+  document.addEventListener('focusin',event=>{
+    if (picker.open && !picker.contains(event.target)) picker.open=false;
+  });
   picker.addEventListener('keydown',event=>{
     if (event.key==='Escape') {picker.open=false;summary.focus();return;}
     if (!['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
