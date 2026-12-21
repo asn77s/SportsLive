@@ -1,24 +1,29 @@
 # SportsLive
 
-**Live website:** [https://sports-live-ten.vercel.app/](https://sports-live-ten.vercel.app/)
+**Live website:** https://sports-live-ten.vercel.app/
 
-Adrian Nogueira · solo class project
+Solo class project · a responsive multi-sport scores, schedules, standings and news application.
 
-SportsLive opens on a multi-sport Home tab. Scores shows date-specific ESPN fixtures for five European soccer leagues, the NBA, NFL and UFC. Boxing uses the WBC event calendar and its local dates. ESPN game times are Eastern and UFC times refer to the card. Filter by league, live status, broadcast or team. Date arrows and the calendar support future dates.
+## Features
 
-The weekly feature searches upcoming fixtures involving an editorial shortlist of prominent clubs and franchises, preferring two shortlisted teams and the current week. It advances past kickoff and uses a team-related ESPN photo, roster portrait or team crests depending on availability. News retains the labeled demonstration stories.
+- **Home:** A newspaper-style front page featuring upcoming soccer, NBA and NFL matchups, with team-related imagery when available.
+- **Games:** Daily fixtures and available scores for the Premier League, Champions League, La Liga, Serie A, Bundesliga, Ligue 1, NBA, NFL, UFC and boxing. Browse dates, filter by league or team, and narrow results to live or televised events. The Year Schedule page displays published fixtures by month.
+- **Leagues:** Soccer, NBA and NFL standings, with a league picker and a team-name/abbreviation search (for example, PSG).
+- **News:** Sports headlines from ESPN and BBC Sport, grouped by sport.
+
+The backend uses Express and public sports feeds. Scores, schedules, standings, headlines, team logos and photos depend on the availability and coverage of external providers. UFC and boxing listings may be incomplete; **live boxing scores are not provided**. Feed failures display an error rather than fabricated scores.
 
 ## Run locally
 
-Install Node.js 22 or newer. From the repository folder run:
+Install Node.js 22 or newer, then from the repository folder run:
 
 ```sh
 npm install
 npm start
 ```
 
-Open http://localhost:3000. Open Scores, choose a date and select a league. Server entry point: server.js. The earlier app.py is the original Flask welcome screen.
+Open http://localhost:3000. The application entry point is `server.js` and the frontend is in `public/`. `app.py` is an older Flask starter file and is not used by the deployed app.
 
 ## Deployment
 
-Import this GitHub repository into a personal Vercel Hobby project, select Express and use the repository root. The production site is https://sports-live-ten.vercel.app/.
+The repository's `main` branch is connected to Vercel (Express project in the repository root). Public website: https://sports-live-ten.vercel.app/.
